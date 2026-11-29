@@ -55,7 +55,7 @@ PIECE_SAMPLES = 32
 
 PIECE_FACING_Z = math.radians(35.0)
 
-FACTIONS = ("roman", "german")
+FACTIONS = ("roman", "german", "classic")
 COLORS = ("white", "black")
 PIECE_TYPES = ("p", "r", "n", "b", "q", "k")
 
@@ -983,6 +983,30 @@ def build_plinth(
             location=(0.0, 0.0, 0.092 + tier_height * 0.5),
         )
         return 0.155 + tier_height
+    elif faction == "classic":
+        segs = 48
+        profile = [
+            (0.36, 0.0),
+            (0.36, 0.042),
+            (0.34, 0.068),
+            (0.305, 0.082),
+            (0.312, 0.105 + tier_height * 0.45),
+            (0.285, 0.128 + tier_height * 0.85),
+            (0.255, 0.145 + tier_height),
+            (0.268, 0.162 + tier_height),
+        ]
+        make_lathe("Plinth", profile, segs, pal["body"], col, smooth=True, edge_split_deg=34.0)
+        make_torus_ring(
+            "PlinthRing",
+            major_r=0.302,
+            minor_r=0.014,
+            major_seg=48,
+            minor_seg=12,
+            material=pal["accent"],
+            collection=col,
+            location=(0.0, 0.0, 0.088 + tier_height * 0.35),
+        )
+        return 0.162 + tier_height
     else:
         segs = 8
         profile = [
@@ -1538,6 +1562,414 @@ def _build_german_k(col: bpy.types.Collection, pal: dict[str, bpy.types.Material
     )
 
 
+def _build_classic_p(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], base_z: float) -> None:
+    """Klasický pěšec Staunton: soustružený dřík, výrazný límec a kulová hlavička."""
+    shaft_profile = [
+        (0.255, base_z),
+        (0.250, base_z + 0.045),
+        (0.210, base_z + 0.10),
+        (0.150, base_z + 0.24),
+        (0.118, base_z + 0.40),
+        (0.105, base_z + 0.50),
+        (0.175, base_z + 0.545),
+        (0.170, base_z + 0.575),
+        (0.112, base_z + 0.60),
+        (0.118, base_z + 0.63),
+    ]
+    make_lathe("ClassicPawnShaft", shaft_profile, 48, pal["body"], col, smooth=True, edge_split_deg=36.0)
+    make_torus_ring(
+        "ClassicPawnCollarRing",
+        major_r=0.168,
+        minor_r=0.014,
+        major_seg=48,
+        minor_seg=12,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 0.558),
+    )
+    make_sphere("ClassicPawnHead", 0.162, (1.0, 1.0, 1.02), (0.0, 0.0, base_z + 0.745), pal["body"], col, segments=36, rings=20)
+
+
+def _build_classic_r(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], base_z: float) -> None:
+    """Klasická věž Staunton: válcový dřík, rozšířená hlavice a 6 výrazných zubů cimbuří."""
+    tower_profile = [
+        (0.265, base_z),
+        (0.260, base_z + 0.05),
+        (0.220, base_z + 0.12),
+        (0.195, base_z + 0.42),
+        (0.185, base_z + 0.62),
+        (0.215, base_z + 0.69),
+        (0.262, base_z + 0.75),
+        (0.268, base_z + 0.85),
+        (0.185, base_z + 0.85),
+        (0.175, base_z + 0.77),
+        (0.010, base_z + 0.77),
+    ]
+    make_lathe("ClassicRookBody", tower_profile, 48, pal["body"], col, smooth=True, edge_split_deg=34.0)
+    make_torus_ring(
+        "ClassicRookRing",
+        major_r=0.205,
+        minor_r=0.016,
+        major_seg=48,
+        minor_seg=12,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 0.665),
+    )
+
+    num_merlons = 6
+    merlon_r = 0.222
+    for i in range(num_merlons):
+        ang = 2.0 * math.pi * i / num_merlons + math.radians(15.0)
+        mx = merlon_r * math.cos(ang)
+        my = merlon_r * math.sin(ang)
+        make_box(
+            f"ClassicMerlon_{i}",
+            size=(0.088, 0.122, 0.155),
+            center=(mx, my, base_z + 0.915),
+            material=pal["body"],
+            collection=col,
+            rotation=(0.0, 0.0, ang),
+            bevel_width=0.008,
+        )
+
+
+def _build_classic_n(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], base_z: float) -> None:
+    """Klasický jezdec Staunton: architektonicky zkosený profil koňské hlavy a klenuté šíje."""
+    ped_profile = [
+        (0.265, base_z),
+        (0.260, base_z + 0.05),
+        (0.222, base_z + 0.13),
+        (0.218, base_z + 0.17),
+    ]
+    make_lathe("ClassicKnightPedestal", ped_profile, 48, pal["body"], col, smooth=True, edge_split_deg=34.0)
+    make_torus_ring(
+        "ClassicKnightRing",
+        major_r=0.226,
+        minor_r=0.015,
+        major_seg=48,
+        minor_seg=12,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 0.145),
+    )
+
+    # Hlavní 2.5D/3D silueta koně v rovině X-Z (otočeno o -15° kolem Z pro čistý tříčtvrteční úhel)
+    knight_rot = (math.radians(90.0), 0.0, math.radians(-15.0))
+    horse_z = base_z + 0.155
+    horse_poly = [
+        (-0.20, 0.00),   # zadní pata šíje
+        (0.20, 0.00),    # přední pata hrudi
+        (0.21, 0.16),    # spodní hruď
+        (0.14, 0.34),    # klenutí krku vpředu
+        (0.06, 0.44),    # podbradek / hrdlo
+        (0.19, 0.39),    # dolní čelist
+        (0.28, 0.43),    # spodní hrana čenichu
+        (0.30, 0.53),    # přední ploška čenichu
+        (0.15, 0.69),    # čelo / nosní hřbet
+        (0.08, 0.84),    # přední hrana uší
+        (0.01, 0.90),    # špička uší
+        (-0.06, 0.79),   # temeno za ušima
+        (-0.18, 0.66),   # horní oblouk hřívy
+        (-0.24, 0.44),   # střední oblouk šíje
+        (-0.25, 0.20),   # spodní šíje
+    ]
+    make_extruded_polygon(
+        "ClassicKnightBody",
+        horse_poly,
+        depth=0.21,
+        material=pal["body"],
+        collection=col,
+        location=(0.0, 0.0, horse_z),
+        rotation=knight_rot,
+        smooth=False,
+        bevel_width=0.018,
+        edge_split_deg=42.0,
+    )
+
+    # Mírně zúžená horní vrstva obličeje/šíje pro plastické zkosení stran
+    cheek_poly = [
+        (-0.15, 0.04),
+        (0.15, 0.04),
+        (0.15, 0.22),
+        (0.07, 0.41),
+        (0.22, 0.43),
+        (0.25, 0.51),
+        (0.12, 0.66),
+        (0.05, 0.78),
+        (-0.04, 0.76),
+        (-0.14, 0.61),
+        (-0.20, 0.40),
+        (-0.20, 0.18),
+    ]
+    make_extruded_polygon(
+        "ClassicKnightFacet",
+        cheek_poly,
+        depth=0.255,
+        material=pal["body"],
+        collection=col,
+        location=(0.0, 0.0, horse_z),
+        rotation=knight_rot,
+        smooth=False,
+        bevel_width=0.014,
+        edge_split_deg=42.0,
+    )
+
+    # Kontrastní hřeben hřívy a špičaté uši pro jasně čitelnou šíji
+    mane_poly = [
+        (-0.20, 0.04),
+        (-0.14, 0.06),
+        (-0.16, 0.28),
+        (-0.13, 0.50),
+        (-0.08, 0.69),
+        (-0.02, 0.82),
+        (-0.07, 0.80),
+        (-0.19, 0.66),
+        (-0.25, 0.44),
+        (-0.26, 0.20),
+    ]
+    make_extruded_polygon(
+        "ClassicKnightMane",
+        mane_poly,
+        depth=0.075,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, horse_z),
+        rotation=knight_rot,
+        smooth=False,
+        bevel_width=0.008,
+    )
+
+    ear_poly = [(0.00, 0.77), (0.08, 0.82), (0.02, 0.94), (-0.05, 0.82)]
+    for side in (-0.065, 0.065):
+        off_x = -side * math.sin(math.radians(-15.0))
+        off_y = side * math.cos(math.radians(-15.0))
+        make_extruded_polygon(
+            f"ClassicKnightEar_{side:+.3f}",
+            ear_poly,
+            depth=0.042,
+            material=pal["body"],
+            collection=col,
+            location=(off_x, off_y, horse_z),
+            rotation=knight_rot,
+            smooth=False,
+            bevel_width=0.006,
+        )
+
+
+def _build_classic_b(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], base_z: float) -> None:
+    """Klasický střelec Staunton: štíhlý dřík, límec, biskupská mitra se šikmým zářezem a kuličkou."""
+    shaft_profile = [
+        (0.250, base_z),
+        (0.244, base_z + 0.045),
+        (0.195, base_z + 0.11),
+        (0.138, base_z + 0.30),
+        (0.115, base_z + 0.48),
+        (0.108, base_z + 0.56),
+        (0.185, base_z + 0.605),
+        (0.180, base_z + 0.635),
+        (0.120, base_z + 0.66),
+    ]
+    make_lathe("ClassicBishopShaft", shaft_profile, 48, pal["body"], col, smooth=True, edge_split_deg=34.0)
+    make_torus_ring(
+        "ClassicBishopCollarRing",
+        major_r=0.178,
+        minor_r=0.015,
+        major_seg=48,
+        minor_seg=12,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 0.620),
+    )
+
+    # Biskupská mitra jako štíhlý vejčitý profil se šikmým boolean zářezem
+    mitre_profile = [
+        (0.120, base_z + 0.65),
+        (0.168, base_z + 0.74),
+        (0.184, base_z + 0.84),
+        (0.166, base_z + 0.95),
+        (0.115, base_z + 1.06),
+        (0.056, base_z + 1.135),
+        (0.025, base_z + 1.155),
+    ]
+    mitre_obj = make_lathe(
+        "ClassicBishopMitre",
+        mitre_profile,
+        48,
+        pal["body"],
+        col,
+        smooth=True,
+        edge_split_deg=34.0,
+    )
+
+    # Zářez orientovaný směrem viditelným z izometrické kamery (+X / -Y bok po +35° rotaci pivotu)
+    cutter = make_box(
+        "ClassicBishopNotchCutter",
+        size=(0.30, 0.24, 0.052),
+        center=(0.125, -0.03, base_z + 0.975),
+        material=pal["accent"],
+        collection=col,
+        rotation=(0.0, math.radians(-42.0), math.radians(-12.0)),
+        bevel_width=0.0,
+    )
+    cutter.hide_render = True
+    cutter.hide_viewport = True
+    cutter.display_type = "WIRE"
+
+    bool_mod = mitre_obj.modifiers.new(name="MiterNotch", type="BOOLEAN")
+    bool_mod.operation = "DIFFERENCE"
+    bool_mod.object = cutter
+    bool_mod.solver = "FLOAT"
+
+    make_sphere(
+        "ClassicBishopFinial",
+        0.052,
+        (1.0, 1.0, 1.0),
+        (0.0, 0.0, base_z + 1.195),
+        pal["accent"],
+        col,
+        segments=24,
+        rings=14,
+    )
+
+
+def _build_classic_q(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], base_z: float) -> None:
+    """Klasická dáma Staunton: štíhlá vysoká figura s bohatým límcem, zubatou korunkou a kuličkou."""
+    queen_profile = [
+        (0.258, base_z),
+        (0.252, base_z + 0.05),
+        (0.198, base_z + 0.14),
+        (0.146, base_z + 0.42),
+        (0.128, base_z + 0.66),
+        (0.195, base_z + 0.72),
+        (0.188, base_z + 0.755),
+        (0.138, base_z + 0.785),
+        (0.148, base_z + 0.85),
+        (0.215, base_z + 1.02),
+        (0.228, base_z + 1.08),
+        (0.165, base_z + 1.08),
+        (0.130, base_z + 1.04),
+        (0.010, base_z + 1.04),
+    ]
+    make_lathe("ClassicQueenBody", queen_profile, 48, pal["body"], col, smooth=True, edge_split_deg=34.0)
+    make_torus_ring(
+        "ClassicQueenCollar",
+        major_r=0.192,
+        minor_r=0.016,
+        major_seg=48,
+        minor_seg=12,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 0.738),
+    )
+    make_torus_ring(
+        "ClassicQueenUpperCollar",
+        major_r=0.142,
+        minor_r=0.012,
+        major_seg=48,
+        minor_seg=10,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 0.795),
+    )
+
+    # Zubatá korunka (8 špiček s perličkami) + vnitřní klenba se středovou kuličkou
+    num_points = 8
+    crown_r = 0.200
+    for i in range(num_points):
+        ang = 2.0 * math.pi * i / num_points
+        px = crown_r * math.cos(ang)
+        py = crown_r * math.sin(ang)
+        make_frustum(
+            f"ClassicQueenSpike_{i}",
+            radius1=0.044,
+            radius2=0.014,
+            depth=0.135,
+            segments=10,
+            center=(px * 1.04, py * 1.04, base_z + 1.135),
+            material=pal["body"],
+            collection=col,
+            rotation=(0.0, 0.0, ang),
+            smooth=True,
+        )
+        make_sphere(
+            f"ClassicQueenPearl_{i}",
+            0.024,
+            (1.0, 1.0, 1.0),
+            (px * 1.07, py * 1.07, base_z + 1.215),
+            pal["accent"],
+            col,
+            segments=14,
+            rings=10,
+        )
+
+    make_sphere("ClassicQueenDome", 0.145, (1.0, 1.0, 0.72), (0.0, 0.0, base_z + 1.08), pal["body"], col, segments=32, rings=16)
+    make_sphere("ClassicQueenOrb", 0.064, (1.0, 1.0, 1.0), (0.0, 0.0, base_z + 1.245), pal["accent"], col, segments=24, rings=14)
+
+
+def _build_classic_k(col: bpy.types.Collection, pal: dict[str, bpy.types.Material], base_z: float) -> None:
+    """Klasický král Staunton: nejvyšší mohutná figura s límcem, královskou korunou a křížkem."""
+    king_profile = [
+        (0.275, base_z),
+        (0.268, base_z + 0.055),
+        (0.215, base_z + 0.15),
+        (0.162, base_z + 0.45),
+        (0.142, base_z + 0.70),
+        (0.218, base_z + 0.76),
+        (0.212, base_z + 0.798),
+        (0.152, base_z + 0.83),
+        (0.162, base_z + 0.89),
+        (0.236, base_z + 1.08),
+        (0.246, base_z + 1.15),
+        (0.220, base_z + 1.185),
+        (0.130, base_z + 1.195),
+        (0.010, base_z + 1.20),
+    ]
+    make_lathe("ClassicKingBody", king_profile, 48, pal["body"], col, smooth=True, edge_split_deg=34.0)
+    make_torus_ring(
+        "ClassicKingCollar",
+        major_r=0.215,
+        minor_r=0.017,
+        major_seg=48,
+        minor_seg=12,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 0.778),
+    )
+    make_torus_ring(
+        "ClassicKingUpperRing",
+        major_r=0.240,
+        minor_r=0.014,
+        major_seg=48,
+        minor_seg=10,
+        material=pal["accent"],
+        collection=col,
+        location=(0.0, 0.0, base_z + 1.145),
+    )
+    make_sphere("ClassicKingCap", 0.175, (1.0, 1.0, 0.56), (0.0, 0.0, base_z + 1.175), pal["body"], col, segments=32, rings=16)
+
+    # Čistý plastický křížek otočený čelem k izometrické kameře
+    cross_rot_z = math.radians(-10.0)
+    make_box(
+        "ClassicKingCrossStem",
+        size=(0.068, 0.060, 0.25),
+        center=(0.0, 0.0, base_z + 1.345),
+        material=pal["accent"],
+        collection=col,
+        rotation=(0.0, 0.0, cross_rot_z),
+        bevel_width=0.008,
+    )
+    make_box(
+        "ClassicKingCrossBar",
+        size=(0.195, 0.060, 0.064),
+        center=(0.0, 0.0, base_z + 1.375),
+        material=pal["accent"],
+        collection=col,
+        rotation=(0.0, 0.0, cross_rot_z),
+        bevel_width=0.008,
+    )
+
+
 PIECE_BUILDERS = {
     ("roman", "p"): (_build_roman_p, 0.0),
     ("roman", "r"): (_build_roman_r, 0.04),
@@ -1551,6 +1983,12 @@ PIECE_BUILDERS = {
     ("german", "b"): (_build_german_b, 0.06),
     ("german", "q"): (_build_german_q, 0.10),
     ("german", "k"): (_build_german_k, 0.14),
+    ("classic", "p"): (_build_classic_p, 0.0),
+    ("classic", "r"): (_build_classic_r, 0.04),
+    ("classic", "n"): (_build_classic_n, 0.04),
+    ("classic", "b"): (_build_classic_b, 0.06),
+    ("classic", "q"): (_build_classic_q, 0.10),
+    ("classic", "k"): (_build_classic_k, 0.14),
 }
 
 
@@ -1581,7 +2019,7 @@ def build_piece(
 
 
 def generate_preview_sheet(piece_files: dict[str, Path], out_path: Path) -> None:
-    """Složí 4x6 přehledový arch všech 24 figurek bez externích knihoven."""
+    """Složí 6x6 přehledový arch všech 36 figurek (Římani, Germáni, Klasické) bez externích knihoven."""
     cell_w, cell_h = PIECE_RES
     pad = 16
     cols = len(PIECE_TYPES)
@@ -1595,12 +2033,7 @@ def generate_preview_sheet(piece_files: dict[str, Path], out_path: Path) -> None
     canvas[:, :, 2] = 0.28
     canvas[:, :, 3] = 1.0
 
-    row_specs = [
-        ("roman", "white"),
-        ("roman", "black"),
-        ("german", "white"),
-        ("german", "black"),
-    ]
+    row_specs = [(faction, color) for faction in FACTIONS for color in COLORS]
 
     for row_idx, (faction, color) in enumerate(row_specs):
         y0 = sheet_h - (row_idx + 1) * (cell_h + pad)
@@ -1634,22 +2067,39 @@ def generate_preview_sheet(piece_files: dict[str, Path], out_path: Path) -> None
 # ==============================================================================
 
 
-def parse_cli_args() -> tuple[set[str] | None, bool]:
-    """Přečte volitelné parametry `--only key1 ...` a `--boards-only` za `--`."""
+def parse_cli_args() -> tuple[set[str] | None, set[str] | None, bool]:
+    """Přečte volitelné parametry `--only key1 ...`, `--faction classic ...` a `--boards-only` za `--`."""
     if "--" not in sys.argv:
-        return None, False
+        return None, None, False
     script_args = sys.argv[sys.argv.index("--") + 1 :]
     boards_only = "--boards-only" in script_args
-    if "--only" not in script_args:
-        return None, boards_only
-    idx = script_args.index("--only")
-    keys: set[str] = set()
-    for arg in script_args[idx + 1 :]:
-        if arg.startswith("-"):
-            break
-        if arg.strip():
-            keys.add(arg.strip())
-    return (keys if keys else None), boards_only
+
+    only_keys: set[str] | None = None
+    if "--only" in script_args:
+        idx = script_args.index("--only")
+        keys: set[str] = set()
+        for arg in script_args[idx + 1 :]:
+            if arg.startswith("-"):
+                break
+            if arg.strip():
+                keys.add(arg.strip())
+        if keys:
+            only_keys = keys
+
+    only_factions: set[str] | None = None
+    if "--faction" in script_args:
+        idx = script_args.index("--faction")
+        factions: set[str] = set()
+        for arg in script_args[idx + 1 :]:
+            if arg.startswith("-"):
+                break
+            val = arg.strip().lower()
+            if val in FACTIONS:
+                factions.add(val)
+        if factions:
+            only_factions = factions
+
+    return only_keys, only_factions, boards_only
 
 
 def render_board_views(
@@ -1717,7 +2167,7 @@ def render_board_views(
 
 
 def main() -> None:
-    only_keys, boards_only = parse_cli_args()
+    only_keys, only_factions, boards_only = parse_cli_args()
     os.makedirs(PIECES_DIR, exist_ok=True)
     clear_scene()
 
@@ -1733,7 +2183,12 @@ def main() -> None:
     cam_obj = create_ortho_camera(rig_col)
 
     views: dict[str, dict] = {}
-    if only_keys is None:
+    if only_keys is None and only_factions is None:
+        views = render_board_views(scene, cam_obj, board_col)
+    elif only_keys is None and MANIFEST_PATH.exists():
+        existing_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        views = existing_manifest.get("views", {})
+    if only_keys is None and not views:
         views = render_board_views(scene, cam_obj, board_col)
 
     # Výpočet kotevního bodu figurky a případný render figurek
@@ -1753,7 +2208,13 @@ def main() -> None:
                 out_file = PIECES_DIR / f"{key}.png"
                 piece_files[key] = out_file
 
-                if not boards_only and (only_keys is None or key in only_keys) and palettes is not None:
+                should_render = (
+                    not boards_only
+                    and palettes is not None
+                    and (only_keys is None or key in only_keys)
+                    and (only_factions is None or faction in only_factions)
+                )
+                if should_render and palettes is not None:
                     pal = palettes["black_rook"] if (color == "black" and piece_type == "r") else palettes[color]
                     build_piece(faction, piece_type, pal, piece_col)
                     scene.render.filepath = str(out_file)
@@ -1770,7 +2231,7 @@ def main() -> None:
     if not boards_only:
         generate_preview_sheet(piece_files, PREVIEW_PATH)
 
-    if only_keys is None:
+    if only_keys is None and views:
         iso0 = views["iso_0"]
         manifest = {
             "version": 2,
@@ -1788,7 +2249,10 @@ def main() -> None:
         }
         MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print(f"Hotovo (boards_only={boards_only}, only={sorted(only_keys) if only_keys else 'ALL'}): {MANIFEST_PATH}")
+    print(
+        f"Hotovo (boards_only={boards_only}, factions={sorted(only_factions) if only_factions else 'ALL'}, "
+        f"only={sorted(only_keys) if only_keys else 'ALL'}): {MANIFEST_PATH}"
+    )
 
 
 if __name__ == "__main__":

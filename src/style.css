@@ -568,6 +568,10 @@ body {
   gap: 0.4rem;
 }
 
+.segmented.segmented-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .seg-btn,
 .choice-card {
   appearance: none;
@@ -592,7 +596,7 @@ body {
 
 .persona-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 0.5rem;
 }
 

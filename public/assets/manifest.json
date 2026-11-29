@@ -9883,6 +9883,114 @@
         "x": 0.5,
         "y": 0.768931
       }
+    },
+    "classic_white_p": {
+      "file": "assets/pieces/classic_white_p.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_white_r": {
+      "file": "assets/pieces/classic_white_r.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_white_n": {
+      "file": "assets/pieces/classic_white_n.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_white_b": {
+      "file": "assets/pieces/classic_white_b.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_white_q": {
+      "file": "assets/pieces/classic_white_q.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_white_k": {
+      "file": "assets/pieces/classic_white_k.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_black_p": {
+      "file": "assets/pieces/classic_black_p.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_black_r": {
+      "file": "assets/pieces/classic_black_r.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_black_n": {
+      "file": "assets/pieces/classic_black_n.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_black_b": {
+      "file": "assets/pieces/classic_black_b.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_black_q": {
+      "file": "assets/pieces/classic_black_q.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
+    },
+    "classic_black_k": {
+      "file": "assets/pieces/classic_black_k.png",
+      "width": 256,
+      "height": 384,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.768931
+      }
     }
   }
 }

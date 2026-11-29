@@ -1,4 +1,4 @@
-export type Faction = 'roman' | 'german';
+export type Faction = 'roman' | 'german' | 'classic';
 export type PieceColor = 'white' | 'black';
 export type PieceType = 'p' | 'r' | 'n' | 'b' | 'q' | 'k';
 export type PieceKey = `${Faction}_${PieceColor}_${PieceType}`;

@@ -8,15 +8,15 @@
 
 ## 1. Aktuální stav projektu (Snapshot)
 
-Projekt **Teutoburg Chess** je funkčně kompletní: jsou dokončeny všechny plánované vývojové fáze (Fáze 1–5) včetně optimalizace AI kontextu a taktické rozvědky, 5kamerového systému, procedurálního Web Audio enginu, úvodního průvodce (Quick Start), ochrany autorství a přípravy pro 100% statický hosting na GitHub Pages.
+Projekt **Teutoburg Chess** je funkčně kompletní: jsou dokončeny všechny plánované vývojové fáze (Fáze 1–5) včetně optimalizace AI kontextu a taktické rozvědky, 5kamerového systému, 3 sad figurek (`roman`, `german`, `classic` Staunton), 4 AI person (včetně civilní persony `chess_player` – *Klubový šachista*), procedurálního Web Audio enginu, úvodního průvodce (Quick Start), ochrany autorství a přípravy pro 100% statický hosting na GitHub Pages.
 
 ### Ověřený stav buildu
 - Příkaz `npm run build` (`tsc && vite build`) projde čistě s návratovým kódem `0`:
   - `✓ 16 modules transformed`
   - `dist/index.html` (`0.40 kB`)
-  - `dist/assets/index-Bb9Yggid.css` (`17.99 kB`)
-  - `dist/assets/index-bfRvNCqy.js` (`135.96 kB`)
-  - Doba sestavení: `~112 ms`
+  - `dist/assets/index-D5ZWFDRk.css` (`18.05 kB`)
+  - `dist/assets/index-CjtAOTmX.js` (`138.83 kB`)
+  - Doba sestavení: `~117 ms`
 - `npx tsc --noEmit` projde bez chyb.
 
 ### Ověřená přítomnost assetů a enginu
@@ -27,11 +27,11 @@ Projekt **Teutoburg Chess** je funkčně kompletní: jsou dokončeny všechny pl
   - `board_270.png` (`1600×1200`) — otočení o 270°
   - `board_top.png` (`1200×1200`) — taktický pohled kolmo shora (`top_down`)
   - `board.png` (`1600×1200`) — kopie `board_0.png` pro zpětnou kompatibilitu
-- **Figurky v `public/assets/pieces/` (24 PNG, `256×384`):**
-  - Kombinace `{roman|german}_{white|black}_{p|r|n|b|q|k}.png` (včetně upraveného matného bazaltového materiálu pro `roman_black_r.png` a `german_black_r.png`).
+- **Figurky v `public/assets/pieces/` (36 PNG, `256×384`):**
+  - Kombinace `{roman|german|classic}_{white|black}_{p|r|n|b|q|k}.png` (včetně upraveného matného bazaltového materiálu pro `roman_black_r.png`, `german_black_r.png` i `classic_black_r.png`).
 - **Manifest a přehled v `public/assets/`:**
-  - `manifest.json` (`version: 2`, 5 pohledů × 64 políček = 320 projekčních quadů, 24 figurek s normalizovaným `anchor` bodem, relativní cesty `assets/...`).
-  - `preview_sheet.png` — kontrolní mřížka všech 24 figurek vedle sebe.
+  - `manifest.json` (`version: 2`, 5 pohledů × 64 políček = 320 projekčních quadů, 36 figurek s normalizovaným `anchor` bodem, relativní cesty `assets/...`).
+  - `preview_sheet.png` — kontrolní `6×6` mřížka všech 36 figurek vedle sebe (Římani W/B, Germáni W/B, Klasické Staunton W/B).
 - **Stockfish WASM v `public/stockfish/`:**
   - `stockfish.js`, `stockfish.wasm`, `stockfish.wasm.js` (single-threaded varianta bez potřeby `SharedArrayBuffer` ani COOP/COEP hlaviček).
 
@@ -39,21 +39,21 @@ Projekt **Teutoburg Chess** je funkčně kompletní: jsou dokončeny všechny pl
 - `npm run dev` — spustí Vite dev server včetně lokální proxy middleware (`/api/llm`, `/api/llm/models`).
 - `npm run build` — typová kontrola `tsc` + produkční static build do `dist/`.
 - `npm run preview` — náhled produkčního buildu.
-- `npm run assets` — headless přerenderování assetů (`blender --background --python scripts/generate_assets.py`; skript podporuje i `--boards-only` a `--only <klíč>`).
+- `npm run assets` — headless přerenderování assetů (`blender --background --python scripts/generate_assets.py`; skript podporuje i `--boards-only`, `--faction <sada>` např. `--faction classic`, a `--only <klíč>`).
 - `npm run copy:stockfish` — zkopíruje WASM soubory `stockfish.js` z `node_modules` do `public/stockfish/`.
 
 ---
 
 ## 2. Architektura a mapa klíčových souborů
 
-Celkový rozsah kódu činí přibližně `9 111` řádků napříč `src/`, `scripts/generate_assets.py` a `vite.config.ts`.
+Celkový rozsah kódu činí přibližně `9 617` řádků napříč `src/`, `scripts/generate_assets.py` a `vite.config.ts`.
 
 ### A. 2.5D Asset Pipeline
-- `scripts/generate_assets.py` (`1795` ř.)
+- `scripts/generate_assets.py` (`2259` ř.)
   - Plně headless generátor pro **Blender 5.3.0** (`CYCLES` CPU + `OPENIMAGEDENOISE`, `film_transparent = True`, reálný `is_shadow_catcher = True`).
-  - Generuje římskou a germánskou sadu figur (bílá mramorová a černá obsidiánová varianta, u černých věží matný bazalt bez bílých odlesků na cimbuří).
+  - Generuje 3 kompletní sady figur: **Římani** (`roman`), **Germáni** (`german`) a **Klasické Staunton** (`classic`) v bílé mramorové i černé obsidiánové variantě (celkem 36 figurek; u černých věží matný bazalt bez bílých odlesků na cimbuří). Podporuje selektivní běh `--faction <sada>`, `--boards-only` i `--only <klíč>`.
   - Renderuje 4 izometrické rotace desky kolem osy Z (`0°`, `90°`, `180°`, `270°`) při pevně zafixovaných světlech (konzistentní směr stínů s figurkami) + kolmý pohled shora (`top_down`).
-  - Přes `bpy_extras.object_utils.world_to_camera_view` vypočítává přesné normalizované 2D souřadnice všech 64 políček pro každý z 5 pohledů a kotvicí bod podstavce figurky; ukládá je do `public/assets/manifest.json` (v2) a skládá `public/assets/preview_sheet.png`.
+  - Přes `bpy_extras.object_utils.world_to_camera_view` vypočítává přesné normalizované 2D souřadnice všech 64 políček pro každý z 5 pohledů a kotvicí bod podstavce figurky; ukládá je do `public/assets/manifest.json` (v2) a skládá 6×6 `public/assets/preview_sheet.png`.
 
 ### B. Renderer & 16:9 UI
 - `src/render/isometricRenderer.ts` (`579` ř.)
@@ -61,7 +61,7 @@ Celkový rozsah kódu činí přibližně `9 111` řádků napříč `src/`, `sc
   - Dynamický **Painter's algorithm** řadící figury v každém snímku podle obrazovkové `Y` souřadnice jejich podstavce (`anchor`).
   - Přesný quad hit-testing (`pointInQuad`) pro výběr políček myší ve všech 5 pohledech (`iso_0`, `iso_90`, `iso_180`, `iso_270`, `top_down`).
   - Vykreslování okrajových šachovnicových popisků `a–h` / `1–8` orientovaných podle pohledu, zvýraznění posledního tahu, legálních cílů, šachu krále, plynulé animace přesunu (`ActiveMoveAnimation`) a runtime kontrola integrity autorství.
-- `src/main.ts` (`1146` ř.), `src/ui/modals.ts` (`786` ř.), `src/style.css` (`1313` ř.), `index.html`
+- `src/main.ts` (`1150` ř.), `src/ui/modals.ts` (`786` ř.), `src/style.css` (`1317` ř.), `index.html`
   - Pevný desktopový `16:9` layout (`68 %` levé bojiště + `32 %` pravý chat panel).
   - Horní lišta s ovládáním: `Nová hra`, `Zpět`, `Nastavení API`, `Zvuk` (`M`), `? Jak hrát`, přepínač režimu AI (`⚡ Rychlý` / `🧠 Taktik`) a přepínač *Hlášení špeha (Debug)*.
   - Plovoucí kamera HUD na plátně s klávesovými zkratkami `Q` / `E` (otočení o 90°) a `T` (přepnutí pohledu kolmo shora); automatické otočení výchozího izometrického úhlu při hře za černé.
@@ -84,14 +84,14 @@ Celkový rozsah kódu činí přibližně `9 111` řádků napříč `src/`, `sc
     - `[DOPORUČENÍ VELITELŮ]` — kandidátní UCI tahy ze Stockfishe.
 
 ### D. AI Mozek, Persony & API
-- `src/ai/personas.ts` (`193` ř.)
-  - Jediný zdroj pravdy pro 3 české persony (`legate` – Římský legát *Titus Flavius Severus*, `blackadder` – *Edmund Černá Zmije*, `inquisitor` – *Inkvizitor Ordo Hereticus*).
+- `src/ai/personas.ts` (`221` ř.)
+  - Jediný zdroj pravdy pro 4 české persony (`legate` – Římský legát *Titus Flavius Severus*, `blackadder` – *Edmund Černá Zmije*, `inquisitor` – *Inkvizitor Ordo Hereticus*, a přátelský civilní `chess_player` – *Karel Dvořák, Klubový šachista*).
   - Obsahuje `BASE_SYSTEM_RULES`, `buildSystemPrompt()`, `buildMoveUserPrompt()` (včetně volitelné Polní rozvědky), `buildChatUserPrompt()`, `fallbackTaunts`, hodnocení bonzáka (`SnitchVerdict`) a seznam `recentTaunts` proti opakování frází.
-- `src/ai/settings.ts` (`316` ř.)
+- `src/ai/settings.ts` (`320` ř.)
   - Dvoustupňové rozdělení modelů (`fast` / `tactician`) pro Google Gemini, OpenAI, Anthropic a OpenRouter / Custom.
   - `classifyModelTier()` třídí modely podle word-boundary regexů (`\b(?:flash|lite|mini|nano|haiku|luna|hydrogen|terra|small|instant|turbo|7b|8b)\b` vs. reasoning/taktické modely).
-  - Persistence v `localStorage`: klíče nastavení API, herní konfigurace a `WELCOME_DISMISSED_KEY = 'teutoburg_welcome_dismissed'`; helpery `hasUsableApiKey()`, `hasAnySavedApiKey()`, `isWelcomeDismissed()`, `setWelcomeDismissed()`. Výchozí `useLocalProxy` je `false`.
-- `src/ai/llmClient.ts` (`947` ř.) & `vite.config.ts` (`700` ř.)
+  - Persistence v `localStorage`: klíče nastavení API, herní konfigurace (validace všech 3 sad `roman`/`german`/`classic` a 4 person) a `WELCOME_DISMISSED_KEY = 'teutoburg_welcome_dismissed'`; helpery `hasUsableApiKey()`, `hasAnySavedApiKey()`, `isWelcomeDismissed()`, `setWelcomeDismissed()`. Výchozí `useLocalProxy` je `false`.
+- `src/ai/llmClient.ts` (`949` ř.) & `vite.config.ts` (`700` ř.)
   - **Bezstavový tah (`REŽIM: TAH`):** posílá výhradně dvojici `[systemPrompt, currentMoveUserPrompt]` bez nabalování starých seznamů legálních tahů.
   - **Optimalizace pro Gemini & thinking modely:** `safetySettings` nastaveno na `BLOCK_NONE` pro všech 5 kategorií, `maxOutputTokens >= 3072`, `thinkingConfig: { thinkingBudget: 2048 }` pro těžké/thinking modely (s automatickým opakováním bez něj při chybě `400`), filtrování interních částí `part.thought === true`.
   - **Robustní výstup:** `extractJsonObject()`, `parseMoveJsonResponse()`, `parseChatJsonResponse()`, `sanitizeCzechTaunt()` (odstraňuje cizí abecedy a nadbytečné uvozovky), až 3 pokusy s chybovou hláškou zpět modelu a plynulý fallback na Stockfish + `pickFallbackTaunt()`.

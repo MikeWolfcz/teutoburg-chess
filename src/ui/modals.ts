@@ -60,27 +60,27 @@ export function openNewGameModal(params: {
       <div class="modal-header">
         <div>
           <h2 id="ng-title">Nová bitva – Teutoburg Chess</h2>
-          <p class="modal-sub">Zvol si armády, stranu desky a nepříjemného soupeře.</p>
+          <p class="modal-sub">Zvol si sadu figurek, stranu desky a osobnost soupeře.</p>
         </div>
         ${canCancel ? '<button type="button" class="icon-btn" data-close title="Zavřít">✕</button>' : ''}
       </div>
 
       <div class="modal-body">
-        <div class="form-grid-2">
-          <div class="field-group">
-            <label>Tvoje frakce</label>
-            <div class="segmented" data-group="playerFaction">
-              <button type="button" class="seg-btn ${draft.playerFaction === 'roman' ? 'active' : ''}" data-val="roman">Římani</button>
-              <button type="button" class="seg-btn ${draft.playerFaction === 'german' ? 'active' : ''}" data-val="german">Germáni</button>
-            </div>
+        <div class="field-group">
+          <label>Tvoje sada figurek</label>
+          <div class="segmented segmented-3" data-group="playerFaction">
+            <button type="button" class="seg-btn ${draft.playerFaction === 'roman' ? 'active' : ''}" data-val="roman">Římani</button>
+            <button type="button" class="seg-btn ${draft.playerFaction === 'german' ? 'active' : ''}" data-val="german">Germáni</button>
+            <button type="button" class="seg-btn ${draft.playerFaction === 'classic' ? 'active' : ''}" data-val="classic">Klasické (Staunton)</button>
           </div>
+        </div>
 
-          <div class="field-group">
-            <label>Frakce soupeře (AI)</label>
-            <div class="segmented" data-group="aiFaction">
-              <button type="button" class="seg-btn ${draft.aiFaction === 'german' ? 'active' : ''}" data-val="german">Germáni</button>
-              <button type="button" class="seg-btn ${draft.aiFaction === 'roman' ? 'active' : ''}" data-val="roman">Římani</button>
-            </div>
+        <div class="field-group">
+          <label>Sada figurek soupeře (AI)</label>
+          <div class="segmented segmented-3" data-group="aiFaction">
+            <button type="button" class="seg-btn ${draft.aiFaction === 'german' ? 'active' : ''}" data-val="german">Germáni</button>
+            <button type="button" class="seg-btn ${draft.aiFaction === 'roman' ? 'active' : ''}" data-val="roman">Římani</button>
+            <button type="button" class="seg-btn ${draft.aiFaction === 'classic' ? 'active' : ''}" data-val="classic">Klasické (Staunton)</button>
           </div>
         </div>
 

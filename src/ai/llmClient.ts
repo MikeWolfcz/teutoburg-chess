@@ -139,8 +139,10 @@ export function pickFallbackTaunt(personaId: PersonaId, recentTaunts: string[]):
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function factionLabel(faction: Faction): 'Římani' | 'Germáni' {
-  return faction === 'roman' ? 'Římani' : 'Germáni';
+function factionLabel(faction: Faction): 'Římani' | 'Germáni' | 'Klasické' {
+  if (faction === 'roman') return 'Římani';
+  if (faction === 'german') return 'Germáni';
+  return 'Klasické';
 }
 
 function normalizeOpenAiCompatibleUrl(baseUrl: string | undefined): string {

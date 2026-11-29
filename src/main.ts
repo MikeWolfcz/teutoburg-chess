@@ -56,7 +56,9 @@ function escapeHtml(text: string): string {
 }
 
 function factionTitle(f: Faction): string {
-  return f === 'roman' ? 'Římani' : 'Germáni';
+  if (f === 'roman') return 'Římani';
+  if (f === 'german') return 'Germáni';
+  return 'Klasické';
 }
 
 function getThinkingLabel(config: GameConfig): string {
@@ -67,6 +69,8 @@ function getThinkingLabel(config: GameConfig): string {
       return 'Černá Zmije chystá jedovatý tah…';
     case 'inquisitor':
       return 'Inkvizitor hledá kacířství na desce…';
+    case 'chess_player':
+      return 'Karel propočítává varianty…';
   }
 }
 

@@ -259,16 +259,20 @@ export function createDefaultGameConfig(): GameConfig {
 
 export function loadGameConfig(): GameConfig {
   const defaults = createDefaultGameConfig();
+  const isFaction = (v: unknown): v is GameConfig['playerFaction'] =>
+    v === 'roman' || v === 'german' || v === 'classic';
   try {
     const raw = localStorage.getItem(GAME_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<GameConfig>;
     return {
-      playerFaction: parsed.playerFaction === 'german' ? 'german' : 'roman',
-      aiFaction: parsed.aiFaction === 'roman' ? 'roman' : 'german',
+      playerFaction: isFaction(parsed.playerFaction) ? parsed.playerFaction : 'roman',
+      aiFaction: isFaction(parsed.aiFaction) ? parsed.aiFaction : 'german',
       playerColor: parsed.playerColor === 'b' ? 'b' : 'w',
       personaId:
-        parsed.personaId === 'blackadder' || parsed.personaId === 'inquisitor'
+        parsed.personaId === 'blackadder' ||
+        parsed.personaId === 'inquisitor' ||
+        parsed.personaId === 'chess_player'
           ? parsed.personaId
           : 'legate',
     };
