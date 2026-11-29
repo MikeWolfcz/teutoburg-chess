@@ -1,0 +1,22 @@
+{
+  "name": "teutoburg-chess",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "assets": "blender --background --python scripts/generate_assets.py",
+    "copy:stockfish": "mkdir -p public/stockfish && cp node_modules/stockfish.js/stockfish.wasm.js node_modules/stockfish.js/stockfish.wasm node_modules/stockfish.js/stockfish.js public/stockfish/"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish.js": "^10.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
