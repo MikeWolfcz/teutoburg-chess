@@ -61,6 +61,36 @@ export function pointInQuad(px: number, py: number, quad: Point2D[]): boolean {
   return inside;
 }
 
+export function pointToSegmentDistance(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-9) {
+    return Math.hypot(px - ax, py - ay);
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+export function pointToQuadEdgeDistance(px: number, py: number, quad: Point2D[]): number {
+  if (quad.length === 0) return Infinity;
+  let minDist = Infinity;
+  for (let i = 0; i < quad.length; i++) {
+    const a = quad[i];
+    const b = quad[(i + 1) % quad.length];
+    const dist = pointToSegmentDistance(px, py, a.x, a.y, b.x, b.y);
+    if (dist < minDist) minDist = dist;
+  }
+  return minDist;
+}
+
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
 }
@@ -138,10 +168,17 @@ export class IsometricRenderer {
     return resolveAssetUrl(this.manifest.pieces[key].file);
   }
 
-  private computeBoardRect(viewMeta: BoardViewManifest): BoardRect {
-    const rect = this.canvas.getBoundingClientRect();
-    const cssW = rect.width || 800;
-    const cssH = rect.height || 600;
+  private computeBoardRect(
+    viewMeta: BoardViewManifest,
+    overrideCssW?: number,
+    overrideCssH?: number,
+  ): BoardRect {
+    const rect =
+      overrideCssW !== undefined && overrideCssH !== undefined
+        ? null
+        : this.canvas.getBoundingClientRect();
+    const cssW = overrideCssW ?? (rect?.width || 800);
+    const cssH = overrideCssH ?? (rect?.height || 600);
     const boardAspect = viewMeta.width / viewMeta.height;
     const topHeadroom = viewMeta.isTopDown ? cssH * 0.015 : cssH * 0.045;
     const availH = cssH - topHeadroom;
@@ -161,9 +198,9 @@ export class IsometricRenderer {
     };
   }
 
-  public resize(): void {
+  private syncCanvasSize(): { cssW: number; cssH: number; dpr: number } | null {
     const rect = this.canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    if (rect.width <= 0 || rect.height <= 0) return null;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.round(rect.width * dpr);
@@ -172,9 +209,15 @@ export class IsometricRenderer {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
     }
+    return { cssW: rect.width, cssH: rect.height, dpr };
+  }
+
+  public resize(): void {
+    const dims = this.syncCanvasSize();
+    if (!dims) return;
 
     const activeView = this.lastState?.view ?? 'iso_0';
-    this.boardRect = this.computeBoardRect(this.manifest.views[activeView]);
+    this.boardRect = this.computeBoardRect(this.manifest.views[activeView], dims.cssW, dims.cssH);
 
     if (this.lastState) {
       this.render(this.lastState);
@@ -188,21 +231,57 @@ export class IsometricRenderer {
     };
   }
 
-  public hitTest(clientX: number, clientY: number, view: CameraViewId): Square | null {
+  public hitTest(
+    clientX: number,
+    clientY: number,
+    view: CameraViewId,
+    tolerancePx = 0,
+  ): Square | null {
     const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const px = clientX - rect.left;
     const py = clientY - rect.top;
 
     const viewMeta = this.manifest.views[view];
-    const boardRect = this.computeBoardRect(viewMeta);
+    const boardRect = this.computeBoardRect(viewMeta, rect.width, rect.height);
 
-    for (const [sq, sqMeta] of Object.entries(viewMeta.squares)) {
+    const entries = Object.entries(viewMeta.squares);
+    const quads: { sq: Square; quad: Point2D[]; center: Point2D }[] = [];
+
+    for (const [sq, sqMeta] of entries) {
       const quad = sqMeta.corners.map((c) => this.normToCanvas(c, boardRect));
       if (pointInQuad(px, py, quad)) {
         return sq as Square;
       }
+      if (tolerancePx > 0) {
+        quads.push({
+          sq: sq as Square,
+          quad,
+          center: this.normToCanvas(sqMeta.center, boardRect),
+        });
+      }
     }
-    return null;
+
+    if (tolerancePx <= 0) return null;
+
+    let bestSq: Square | null = null;
+    let bestEdgeDist = Infinity;
+    let bestCenterDist = Infinity;
+
+    for (const entry of quads) {
+      const edgeDist = pointToQuadEdgeDistance(px, py, entry.quad);
+      const centerDist = Math.hypot(px - entry.center.x, py - entry.center.y);
+      if (
+        edgeDist < bestEdgeDist - 1e-6 ||
+        (Math.abs(edgeDist - bestEdgeDist) <= 1e-6 && centerDist < bestCenterDist)
+      ) {
+        bestEdgeDist = edgeDist;
+        bestCenterDist = centerDist;
+        bestSq = entry.sq;
+      }
+    }
+
+    return bestEdgeDist <= tolerancePx ? bestSq : null;
   }
 
   public startLoop(getState: () => RenderBoardState): void {
@@ -229,16 +308,17 @@ export class IsometricRenderer {
     }
 
     this.lastState = state;
+    const dims = this.syncCanvasSize();
     const ctx = this.ctx;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = this.canvas.width / dpr;
-    const cssH = this.canvas.height / dpr;
+    const dpr = dims?.dpr ?? Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = dims?.cssW ?? this.canvas.width / dpr;
+    const cssH = dims?.cssH ?? this.canvas.height / dpr;
 
     const viewMeta = this.manifest.views[state.view];
     const boardImg = this.boardImages.get(state.view);
     if (!viewMeta || !boardImg) return;
 
-    this.boardRect = this.computeBoardRect(viewMeta);
+    this.boardRect = this.computeBoardRect(viewMeta, cssW, cssH);
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -334,9 +414,9 @@ export class IsometricRenderer {
         ctx,
         viewMeta,
         selectedSquare,
-        'rgba(244, 197, 84, 0.38)',
-        'rgba(255, 224, 130, 0.95)',
-        2.0,
+        'rgba(248, 204, 90, 0.44)',
+        'rgba(255, 232, 150, 0.98)',
+        2.4,
       );
     }
 
@@ -364,29 +444,42 @@ export class IsometricRenderer {
           ctx,
           viewMeta,
           target.to,
-          'rgba(196, 54, 48, 0.22)',
-          'rgba(244, 108, 86, 0.85)',
-          1.6,
+          'rgba(216, 52, 46, 0.32)',
+          'rgba(255, 124, 98, 0.96)',
+          2.2,
         );
         ctx.save();
         ctx.translate(center.x, center.y);
         ctx.scale(1.0, ySquash);
         ctx.beginPath();
-        ctx.arc(0, 0, rx * 1.45, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 196, 128, 0.92)';
-        ctx.lineWidth = 2.4;
+        ctx.arc(0, 0, rx * 1.55, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(18, 12, 10, 0.78)';
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, rx * 1.55, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 214, 140, 0.98)';
+        ctx.lineWidth = 2.6;
         ctx.stroke();
         ctx.restore();
       } else {
+        this.drawSquareQuad(
+          ctx,
+          viewMeta,
+          target.to,
+          'rgba(246, 212, 134, 0.14)',
+          'rgba(246, 212, 134, 0.45)',
+          1.2,
+        );
         ctx.save();
         ctx.translate(center.x, center.y);
         ctx.scale(1.0, ySquash);
         ctx.beginPath();
-        ctx.arc(0, 0, Math.max(4, rx * 0.55), 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(246, 212, 134, 0.86)';
+        ctx.arc(0, 0, Math.max(5.5, rx * 0.65), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(252, 222, 146, 0.94)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(20, 16, 12, 0.65)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(16, 14, 10, 0.85)';
+        ctx.lineWidth = 1.8;
         ctx.stroke();
         ctx.restore();
       }

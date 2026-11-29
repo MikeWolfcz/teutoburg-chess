@@ -9,15 +9,15 @@
 
 ## 1. Aktuální stav projektu & Nasazení (Snapshot)
 
-Projekt **Teutoburg Chess** je plně funkční, verzovaný na GitHubu (`https://github.com/MikeWolfcz/teutoburg-chess`) a živě publikovaný přes GitHub Actions na GitHub Pages (**`https://mikewolfcz.github.io/teutoburg-chess/`**). Jsou dokončeny všechny vývojové fáze (Fáze 1–5) včetně optimalizace AI kontextu a taktické rozvědky, 5kamerového systému, 3 sad figurek (`roman`, `german`, `classic` Staunton), 4 českých AI person (včetně civilní persony `chess_player` – *Klubový šachista*), procedurálního Web Audio enginu, Quick Start průvodce, ochrany autorství a aktualizovaného `README.md` (včetně odkazu na živou hru, návodu na bezplatný Gemini API klíč i sekce *English Summary*).
+Projekt **Teutoburg Chess** je plně funkční, verzovaný na GitHubu (`https://github.com/MikeWolfcz/teutoburg-chess`) a živě publikovaný přes GitHub Actions na GitHub Pages (**`https://mikewolfcz.github.io/teutoburg-chess/`**). Jsou dokončeny všechny vývojové fáze (Fáze 1–5) včetně optimalizace AI kontextu a taktické rozvědky, 5kamerového systému, 3 sad figurek (`roman`, `german`, `classic` Staunton), 4 českých AI person (včetně civilní persony `chess_player` – *Klubový šachista*), procedurálního Web Audio enginu, Quick Start průvodce, ochrany autorství, aktualizovaného `README.md` (včetně odkazu na živou hru, návodu na bezplatný Gemini API klíč i sekce *English Summary*) a mobilní **landscape-first** optimalizace pro dotykové obrazovky (Android / iOS).
 
 ### Ověřený stav buildu
 - Příkaz `npm run build` (`tsc && vite build`) projde čistě s návratovým kódem `0`:
   - `✓ 16 modules transformed`
-  - `dist/index.html` (`0.40 kB`)
-  - `dist/assets/index-D5ZWFDRk.css` (`18.05 kB`)
-  - `dist/assets/index-CjtAOTmX.js` (`138.83 kB`)
-  - Doba sestavení: `~118 ms`
+  - `dist/index.html` (`0.73 kB`)
+  - `dist/assets/index-BDGnmCzP.css` (`23.86 kB`)
+  - `dist/assets/index-U9jPqzFs.js` (`144.48 kB`)
+  - Doba sestavení: `~117 ms`
 - `npx tsc --noEmit` projde bez chyb.
 
 ### Ověřená přítomnost assetů a enginu
@@ -56,14 +56,17 @@ Celkový rozsah kódu činí přibližně `9 617` řádků napříč `src/`, `sc
   - Renderuje 4 izometrické rotace desky kolem osy Z (`0°`, `90°`, `180°`, `270°`) při pevně zafixovaných světlech (konzistentní směr stínů s figurkami) + kolmý pohled shora (`top_down`).
   - Přes `bpy_extras.object_utils.world_to_camera_view` vypočítává přesné normalizované 2D souřadnice všech 64 políček pro každý z 5 pohledů a kotvicí bod podstavce figurky; ukládá je do `public/assets/manifest.json` (v2) a skládá 6×6 `public/assets/preview_sheet.png`.
 
-### B. Renderer & 16:9 UI
-- `src/render/isometricRenderer.ts` (`579` ř.)
+### B. Renderer & Responzivní UI (Desktop 16:9 + Mobil & Dotyk)
+- `src/render/isometricRenderer.ts` (`672` ř.)
   - Čistý 2.5D HTML5 Canvas renderer (`IsometricRenderer`, bez Three.js).
   - Dynamický **Painter's algorithm** řadící figury v každém snímku podle obrazovkové `Y` souřadnice jejich podstavce (`anchor`).
-  - Přesný quad hit-testing (`pointInQuad`) pro výběr políček myší ve všech 5 pohledech (`iso_0`, `iso_90`, `iso_180`, `iso_270`, `top_down`).
-  - Vykreslování okrajových šachovnicových popisků `a–h` / `1–8` orientovaných podle pohledu, zvýraznění posledního tahu, legálních cílů, šachu krále, plynulé animace přesunu (`ActiveMoveAnimation`) a runtime kontrola integrity autorství.
-- `src/main.ts` (`1150` ř.), `src/ui/modals.ts` (`786` ř.), `src/style.css` (`1317` ř.), `index.html`
-  - Pevný desktopový `16:9` layout (`68 %` levé bojiště + `32 %` pravý chat panel).
+  - Přesný quad hit-testing (`pointInQuad`) s volitelnou dotykovou tolerancí (`tolerancePx`, výchozí `12 px` při pointer ovládání přes `pointToQuadEdgeDistance`) pro výběr políček ve všech 5 pohledech (`iso_0`, `iso_90`, `iso_180`, `iso_270`, `top_down`) a automatickou synchronizací `devicePixelRatio` v `syncCanvasSize()`.
+  - Vykreslování okrajových šachovnicových popisků `a–h` / `1–8` orientovaných podle pohledu, zvýraznění posledního tahu, výrazných legálních cílů pro dotykové displeje, šachu krále, plynulé animace přesunu (`ActiveMoveAnimation`) a runtime kontrola integrity autorství.
+- `src/main.ts` (`1333` ř.), `src/ui/modals.ts` (`786` ř.), `src/style.css` (`1786` ř.), `index.html`
+  - **Desktop (`> 950px` a výška `> 560px`):** Pevný centrovaný `16:9` layout (`68 %` levé bojiště + `32 %` pravý chat panel).
+  - **Mobilní landscape-first režim (`@media (max-width: 950px), (orientation: landscape) and (max-height: 560px)`):** Dvousloupcový layout na `100dvw × 100dvh` (`63 %` bojiště vlevo + `37 %` chat vpravo) s `env(safe-area-inset-*)` pro boční výřezy, mobilními meta tagy (`viewport-fit=cover`, `user-scalable=no`, `theme-color`, `mobile-web-app-capable`, `apple-mobile-web-app-capable`), jednořádkovou horní lištou (`36–40 px`) se zkrácenými ikonami/štítky, plnošířkovým plátnem sledovaným přes `ResizeObserver` / `orientationchange` / `visualViewport`, kompaktním pravým chatem (viditelné 2–3 hlášky i při výšce `360–430 px`, tlačítko odeslání min. `38×38 px`), modály s `max-height: 90dvh; overflow-y: auto;` a jednořádkovou nenápadnou patičkou (`10 px`) se zachováním kontroly integrity v `src/config/credits.ts`.
+  - **Překryv při otočení na výšku (`@media (orientation: portrait) and (max-width: 768px)`):** Poloprůhledná výzva *„Otoč telefon na šířku – celá legie se na výšku nevejde.“* s tlačítkem *„Pokračovat i tak“* (uložení do `sessionStorage` pro aktuální relaci).
+  - **Dotykové ovládání:** `touch-action: none` na `<canvas>` a sjednocené `PointerEvent` (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `pointerleave`) s `12 px` tolerancí, podporou klepnutí i tažení a okamžitým vykreslením legálních cílů po klepnutí na vlastní figurku.
   - Horní lišta s ovládáním: `Nová hra`, `Zpět`, `Nastavení API`, `Zvuk` (`M`), `? Jak hrát`, přepínač režimu AI (`⚡ Rychlý` / `🧠 Taktik`) a přepínač *Hlášení špeha (Debug)*.
   - Plovoucí kamera HUD na plátně s klávesovými zkratkami `Q` / `E` (otočení o 90°) a `T` (přepnutí pohledu kolmo shora); automatické otočení výchozího izometrického úhlu při hře za černé.
   - Modály: `openNewGameModal`, `openApiSettingsModal`, `openWelcomeModal` (Quick Start průvodce pro rychlé vložení Gemini klíče) a `showPromotionOverlay` (výběr figury při promoci pěšce).
@@ -140,5 +143,4 @@ Celkový rozsah kódu činí přibližně `9 617` řádků napříč `src/`, `sc
 - **Auto-save partie & PGN export:** Automatické ukládání rozehrané partie (FEN, historie tahů, chat log, aktivní pohled a konfigurace) do `localStorage` pro přežití refreshu stránky + tlačítko pro stažení/zkopírování partie ve formátu PGN.
 - **Volitelný ukazatel výhody (Eval Bar):** Přepínatelný sloupcový indikátor hodnocení pozice napojený na Stockfish bonzáka (přepínatelný v horní liště se zachováním momentu překvapení při vypnutí).
 - **Poslušnost AI vůči Polní rozvědce / editor vlastní persony:** Přepínač taktické disciplíny AI (např. *Taktik* vs. *Vyvážený* vs. *Volná ruka bez nápovědy*) a možnost nadefinovat si vlastní personu přímo v UI.
-- **Dotykové ovládání & menší displeje:** Doladění responzivity a dotykového ovládání mimo pevnou desktopovou `16:9` scénu.
 - **Šachové hodiny, kapitulace & TTS:** Volitelné tempo hry (např. 5+3, 10+0), možnost vzdát bitvu / nabídnout remízu a volitelné předčítání hlášek přes Web Speech API.

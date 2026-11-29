@@ -33,6 +33,23 @@ import type { ApiSettings, ChatMessage, GameConfig, ModelTier } from './types/ga
 import type { CameraViewId, Faction, IsoViewId, PieceColor, PieceType } from './types/manifest';
 
 const ISO_ORDER: IsoViewId[] = ['iso_0', 'iso_90', 'iso_180', 'iso_270'];
+const PORTRAIT_DISMISSED_SESSION_KEY = 'teutoburg_portrait_dismissed';
+
+function isPortraitOverlayDismissed(): boolean {
+  try {
+    return window.sessionStorage.getItem(PORTRAIT_DISMISSED_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function dismissPortraitOverlay(): void {
+  try {
+    window.sessionStorage.setItem(PORTRAIT_DISMISSED_SESSION_KEY, '1');
+  } catch {
+    // Ignoruj omezený sessionStorage
+  }
+}
 
 const STARTING_ARMY: Record<Exclude<PieceType, 'k'>, number> = {
   p: 8,
@@ -97,6 +114,11 @@ class TeutoburgGame {
   private showSnitchDebug = false;
   private recentTaunts: string[] = [];
   private chatMessages: ChatMessage[] = [];
+  private activePointerId: number | null = null;
+  private pointerDownSquare: Square | null = null;
+  private pointerDownPos: { x: number; y: number } | null = null;
+  private pointerDragged = false;
+  private wasAlreadySelectedOnDown = false;
 
   // UI elementy
   private canvas!: HTMLCanvasElement;
@@ -116,6 +138,7 @@ class TeutoburgGame {
   private personaSubEl!: HTMLParagraphElement;
   private modelBadgeEl!: HTMLSpanElement;
   private chatListEl!: HTMLDivElement;
+  private portraitOverlayEl!: HTMLDivElement;
   private thinkingBarEl!: HTMLDivElement;
   private thinkingTextEl!: HTMLSpanElement;
   private chatInputEl!: HTMLInputElement;
@@ -197,22 +220,22 @@ class TeutoburgGame {
         <section class="board-pane">
           <header class="top-bar">
             <div class="brand-group">
-              <span class="brand-title">TEUTOBURG CHESS</span>
+              <span class="brand-title">TEUTOBURG<span class="lbl-full"> CHESS</span></span>
               <span class="status-pill" id="status-pill">Na tahu: Bílá</span>
               <div class="tier-switch" id="tier-switch" role="group" aria-label="Režim inteligence AI">
-                <button type="button" class="tier-btn" data-tier="fast">⚡ Rychlý</button>
-                <button type="button" class="tier-btn" data-tier="tactician">🧠 Taktik</button>
+                <button type="button" class="tier-btn" data-tier="fast" aria-label="Rychlý režim AI">⚡<span class="lbl-tier"> Rychlý</span></button>
+                <button type="button" class="tier-btn" data-tier="tactician" aria-label="Taktik režim AI">🧠<span class="lbl-tier"> Taktik</span></button>
               </div>
             </div>
             <div class="top-actions">
-              <button type="button" class="btn-bar primary" id="btn-new-game">Nová hra</button>
-              <button type="button" class="btn-bar" id="btn-undo">Zpět</button>
-              <button type="button" class="btn-bar" id="btn-api-settings">Nastavení API</button>
-              <button type="button" class="btn-bar" id="btn-sound-toggle" title="Zapnout / ztlumit zvuk (M)">🔊 Zvuk</button>
-              <button type="button" class="btn-bar btn-help" id="btn-help-welcome" title="Jak hrát &amp; rychlé nastavení API klíče">? Jak hrát</button>
+              <button type="button" class="btn-bar primary" id="btn-new-game" title="Nová hra"><span class="btn-icon" aria-hidden="true">⚔</span><span class="lbl-full">Nová hra</span><span class="lbl-short">Nová</span></button>
+              <button type="button" class="btn-bar" id="btn-undo" title="Vzít tah zpět"><span class="btn-icon" aria-hidden="true">↩</span><span class="lbl-full">Zpět</span><span class="lbl-short">Zpět</span></button>
+              <button type="button" class="btn-bar" id="btn-api-settings" title="Nastavení API"><span class="btn-icon" aria-hidden="true">⚙</span><span class="lbl-full">Nastavení API</span><span class="lbl-short">API</span></button>
+              <button type="button" class="btn-bar" id="btn-sound-toggle" title="Zapnout / ztlumit zvuk (M)"><span class="sound-icon" aria-hidden="true">🔊</span><span class="lbl-full"> Zvuk</span></button>
+              <button type="button" class="btn-bar btn-help" id="btn-help-welcome" title="Jak hrát &amp; rychlé nastavení API klíče">?<span class="lbl-full"> Jak hrát</span></button>
               <label class="debug-toggle" title="Zobrazit hlášení špeha (Debug) pod zprávou AI">
                 <input type="checkbox" id="chk-snitch-debug" />
-                <span>Hlášení špeha (Debug)</span>
+                <span class="lbl-full">Hlášení špeha (Debug)</span><span class="lbl-short">Špeh</span>
               </label>
             </div>
           </header>
@@ -234,7 +257,7 @@ class TeutoburgGame {
               </button>
               <span class="cam-sep"></span>
               <button type="button" class="cam-btn" id="btn-cam-top" title="Taktický pohled kolmo shora (T)">
-                👁 Shora <kbd class="cam-kbd">T</kbd>
+                👁<span class="cam-top-text"> Shora</span> <kbd class="cam-kbd">T</kbd>
               </button>
             </div>
           </div>
@@ -255,7 +278,7 @@ class TeutoburgGame {
               <span>·</span>
               <span>${escapeHtml(CREDITS.helpers.join(' · '))}</span>
             </div>
-            <button type="button" class="credits-footer-btn" id="btn-open-credits">O hře &amp; Tvůrci (${escapeHtml(CREDITS.license)})</button>
+            <button type="button" class="credits-footer-btn" id="btn-open-credits">O hře<span class="credits-btn-extra"> &amp; Tvůrci (${escapeHtml(CREDITS.license)})</span></button>
           </footer>
         </section>
 
@@ -292,6 +315,14 @@ class TeutoburgGame {
           </footer>
         </aside>
       </div>
+      <div class="portrait-overlay" id="portrait-overlay" role="dialog" aria-modal="true" aria-labelledby="portrait-overlay-title">
+        <div class="portrait-overlay-card">
+          <div class="portrait-overlay-icon" aria-hidden="true">📱🔄</div>
+          <h2 id="portrait-overlay-title">Otoč telefon na šířku – celá legie se na výšku nevejde.</h2>
+          <p class="portrait-overlay-sub">Bojiště i rozprava s generálem jsou připravené pro širokoúhlé zobrazení.</p>
+          <button type="button" class="portrait-dismiss-btn" id="btn-portrait-dismiss">Pokračovat i tak</button>
+        </div>
+      </div>
     `;
 
     this.canvas = this.root.querySelector('#board-canvas') as HTMLCanvasElement;
@@ -316,11 +347,27 @@ class TeutoburgGame {
     this.thinkingTextEl = this.root.querySelector('#thinking-text') as HTMLSpanElement;
     this.chatInputEl = this.root.querySelector('#chat-input') as HTMLInputElement;
     this.btnTauntSend = this.root.querySelector('#btn-taunt-send') as HTMLButtonElement;
+    this.portraitOverlayEl = this.root.querySelector('#portrait-overlay') as HTMLDivElement;
+    if (isPortraitOverlayDismissed()) {
+      this.portraitOverlayEl.classList.add('dismissed');
+    }
   }
 
   private bindEvents(): void {
-    window.addEventListener('resize', () => this.renderer.resize());
-    new ResizeObserver(() => this.renderer.resize()).observe(this.canvasWrap);
+    const syncCanvasLayout = () => this.renderer.resize();
+    window.addEventListener('resize', syncCanvasLayout);
+    window.addEventListener('orientationchange', () => {
+      syncCanvasLayout();
+      window.setTimeout(syncCanvasLayout, 80);
+    });
+    window.visualViewport?.addEventListener('resize', syncCanvasLayout);
+    new ResizeObserver(syncCanvasLayout).observe(this.canvasWrap);
+
+    this.root.querySelector('#btn-portrait-dismiss')?.addEventListener('click', () => {
+      dismissPortraitOverlay();
+      this.portraitOverlayEl.classList.add('dismissed');
+      window.requestAnimationFrame(() => this.renderer.resize());
+    });
 
     const unlockAudio = () => {
       void this.sound.unlock();
@@ -328,28 +375,146 @@ class TeutoburgGame {
     window.addEventListener('pointerdown', unlockAudio, { once: true });
     window.addEventListener('keydown', unlockAudio, { once: true });
 
-    this.canvas.addEventListener('mousemove', (e) => {
-      if (this.pendingPromo || this.isAiThinking || this.chess.isGameOver()) {
-        this.hoveredSquare = null;
-        return;
-      }
-      this.hoveredSquare = this.renderer.hitTest(e.clientX, e.clientY, this.activeView);
-    });
+    const POINTER_HIT_TOLERANCE_PX = 12;
 
-    this.canvas.addEventListener('mouseleave', () => {
-      this.hoveredSquare = null;
-    });
-
-    this.canvas.addEventListener('click', (e) => {
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (this.pendingPromo || this.isAiThinking || this.chess.isGameOver()) return;
       if (this.chess.turn() !== this.config.playerColor) return;
+      if (this.activePointerId !== null) return;
 
-      const sq = this.renderer.hitTest(e.clientX, e.clientY, this.activeView);
+      if (e.pointerType !== 'mouse') {
+        e.preventDefault();
+      }
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignoruj případné omezení pointer capture v některých prohlížečích
+      }
+
+      const sq = this.renderer.hitTest(
+        e.clientX,
+        e.clientY,
+        this.activeView,
+        POINTER_HIT_TOLERANCE_PX,
+      );
+
+      this.activePointerId = e.pointerId;
+      this.pointerDownSquare = sq;
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.pointerDragged = false;
+      this.wasAlreadySelectedOnDown = sq !== null && sq === this.selectedSquare;
+
       if (!sq) {
         this.selectedSquare = null;
         return;
       }
-      this.handleSquareClick(sq);
+
+      if (this.selectedSquare && this.isLegalTarget(this.selectedSquare, sq)) {
+        return;
+      }
+
+      const piece = this.chess.get(sq);
+      if (piece && piece.color === this.config.playerColor) {
+        this.selectedSquare = sq;
+      } else {
+        this.selectedSquare = null;
+      }
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.pendingPromo || this.isAiThinking || this.chess.isGameOver()) {
+        this.hoveredSquare = null;
+        return;
+      }
+
+      if (this.activePointerId !== null) {
+        if (e.pointerId !== this.activePointerId) return;
+        if (this.pointerDownPos) {
+          const dist = Math.hypot(
+            e.clientX - this.pointerDownPos.x,
+            e.clientY - this.pointerDownPos.y,
+          );
+          if (dist > 8) {
+            this.pointerDragged = true;
+          }
+        }
+        this.hoveredSquare = this.renderer.hitTest(
+          e.clientX,
+          e.clientY,
+          this.activeView,
+          POINTER_HIT_TOLERANCE_PX,
+        );
+        return;
+      }
+
+      if (e.pointerType === 'mouse') {
+        this.hoveredSquare = this.renderer.hitTest(e.clientX, e.clientY, this.activeView, 0);
+      }
+    });
+
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== this.activePointerId) return;
+      try {
+        if (this.canvas.hasPointerCapture(e.pointerId)) {
+          this.canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignoruj
+      }
+
+      const downSq = this.pointerDownSquare;
+      const wasAlreadySelected = this.wasAlreadySelectedOnDown;
+      const dragged = this.pointerDragged;
+      this.resetPointerState();
+
+      if (e.pointerType !== 'mouse') {
+        this.hoveredSquare = null;
+      }
+
+      if (this.pendingPromo || this.isAiThinking || this.chess.isGameOver()) return;
+      if (this.chess.turn() !== this.config.playerColor) return;
+
+      const upSq = this.renderer.hitTest(
+        e.clientX,
+        e.clientY,
+        this.activeView,
+        POINTER_HIT_TOLERANCE_PX,
+      );
+
+      if (!upSq) {
+        if (!dragged) {
+          this.selectedSquare = null;
+        }
+        return;
+      }
+
+      if (upSq === downSq && !dragged) {
+        if (wasAlreadySelected) {
+          this.selectedSquare = null;
+        } else if (this.selectedSquare && this.selectedSquare !== upSq) {
+          this.handleSquareClick(upSq);
+        }
+        return;
+      }
+
+      if (this.selectedSquare && this.isLegalTarget(this.selectedSquare, upSq)) {
+        this.handleSquareClick(upSq);
+      } else if (!dragged) {
+        this.handleSquareClick(upSq);
+      }
+    });
+
+    this.canvas.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== this.activePointerId) return;
+      this.resetPointerState();
+      this.hoveredSquare = null;
+    });
+
+    this.canvas.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse' && this.activePointerId === null) {
+        this.hoveredSquare = null;
+      }
     });
 
     this.root.querySelector('#btn-new-game')?.addEventListener('click', () => {
@@ -533,6 +698,7 @@ class TeutoburgGame {
 
   private startNewGame(cfg: GameConfig, triggerAiIfBlack: boolean): void {
     this.turnGeneration++;
+    this.resetPointerState();
     this.clearPendingPromotion();
     this.config = cfg;
     this.lastIsoView = cfg.playerColor === 'b' ? 'iso_180' : 'iso_0';
@@ -597,6 +763,19 @@ class TeutoburgGame {
       this.camViewLabelEl.textContent = `Úhel ${idx + 1}/4`;
       this.btnCamTop.classList.remove('active');
     }
+    window.requestAnimationFrame(() => this.renderer?.resize());
+  }
+
+  private resetPointerState(): void {
+    this.activePointerId = null;
+    this.pointerDownSquare = null;
+    this.pointerDownPos = null;
+    this.pointerDragged = false;
+    this.wasAlreadySelectedOnDown = false;
+  }
+
+  private isLegalTarget(from: Square, to: Square): boolean {
+    return this.chess.moves({ square: from, verbose: true }).some((m) => m.to === to);
   }
 
   private clearPendingPromotion(): void {
@@ -875,11 +1054,14 @@ class TeutoburgGame {
 
   private updateSoundButton(): void {
     const muted = this.sound.isMuted();
-    this.btnSoundToggle.textContent = muted ? '🔇 Ztlumeno' : '🔊 Zvuk';
+    this.btnSoundToggle.innerHTML = `<span class="sound-icon" aria-hidden="true">${
+      muted ? '🔇' : '🔊'
+    }</span><span class="lbl-full"> ${muted ? 'Ztlumeno' : 'Zvuk'}</span>`;
     this.btnSoundToggle.classList.toggle('muted', muted);
     this.btnSoundToggle.title = muted
       ? 'Zvuk je ztlumený – kliknutím nebo klávesou M ho zapneš'
       : 'Zvuk zapnutý – kliknutím nebo klávesou M ztlumíš';
+    this.btnSoundToggle.setAttribute('aria-label', muted ? 'Zvuk ztlumený' : 'Zvuk zapnutý');
   }
 
   private scheduleMoveSound(move: Move, gen: number): void {
@@ -923,6 +1105,7 @@ class TeutoburgGame {
   }
 
   private handleUndo(): void {
+    this.resetPointerState();
     this.clearPendingPromotion();
     const historyLen = this.chess.history().length;
     if (historyLen === 0) return;
