@@ -1,14 +1,15 @@
 # STATUS.md — Technický záchytný bod projektu Teutoburg Chess
 
 > **Aktualizováno:** 2026-11-29  
-> **Repozitář / balíček:** `teutoburg-chess@0.1.0`  
+> **Repozitář:** [`MikeWolfcz/teutoburg-chess`](https://github.com/MikeWolfcz/teutoburg-chess) (`teutoburg-chess@0.1.0`)  
+> **Živá aplikace (GitHub Pages):** https://mikewolfcz.github.io/teutoburg-chess/  
 > **Stack:** Vite `8.4.0` · TypeScript `7.0.2` · HTML5 Canvas 2.5D · `chess.js@^1.4.0` · `stockfish.js@^10.0.2` · Blender `5.3.0` (`bpy`) · Node `v22.22.1`
 
 ---
 
-## 1. Aktuální stav projektu (Snapshot)
+## 1. Aktuální stav projektu & Nasazení (Snapshot)
 
-Projekt **Teutoburg Chess** je funkčně kompletní: jsou dokončeny všechny plánované vývojové fáze (Fáze 1–5) včetně optimalizace AI kontextu a taktické rozvědky, 5kamerového systému, 3 sad figurek (`roman`, `german`, `classic` Staunton), 4 AI person (včetně civilní persony `chess_player` – *Klubový šachista*), procedurálního Web Audio enginu, úvodního průvodce (Quick Start), ochrany autorství a přípravy pro 100% statický hosting na GitHub Pages.
+Projekt **Teutoburg Chess** je plně funkční, verzovaný na GitHubu (`https://github.com/MikeWolfcz/teutoburg-chess`) a živě publikovaný přes GitHub Actions na GitHub Pages (**`https://mikewolfcz.github.io/teutoburg-chess/`**). Jsou dokončeny všechny vývojové fáze (Fáze 1–5) včetně optimalizace AI kontextu a taktické rozvědky, 5kamerového systému, 3 sad figurek (`roman`, `german`, `classic` Staunton), 4 českých AI person (včetně civilní persony `chess_player` – *Klubový šachista*), procedurálního Web Audio enginu, Quick Start průvodce, ochrany autorství a aktualizovaného `README.md` (včetně odkazu na živou hru, návodu na bezplatný Gemini API klíč i sekce *English Summary*).
 
 ### Ověřený stav buildu
 - Příkaz `npm run build` (`tsc && vite build`) projde čistě s návratovým kódem `0`:
@@ -16,7 +17,7 @@ Projekt **Teutoburg Chess** je funkčně kompletní: jsou dokončeny všechny pl
   - `dist/index.html` (`0.40 kB`)
   - `dist/assets/index-D5ZWFDRk.css` (`18.05 kB`)
   - `dist/assets/index-CjtAOTmX.js` (`138.83 kB`)
-  - Doba sestavení: `~117 ms`
+  - Doba sestavení: `~118 ms`
 - `npx tsc --noEmit` projde bez chyb.
 
 ### Ověřená přítomnost assetů a enginu
@@ -85,7 +86,11 @@ Celkový rozsah kódu činí přibližně `9 617` řádků napříč `src/`, `sc
 
 ### D. AI Mozek, Persony & API
 - `src/ai/personas.ts` (`221` ř.)
-  - Jediný zdroj pravdy pro 4 české persony (`legate` – Římský legát *Titus Flavius Severus*, `blackadder` – *Edmund Černá Zmije*, `inquisitor` – *Inkvizitor Ordo Hereticus*, a přátelský civilní `chess_player` – *Karel Dvořák, Klubový šachista*).
+  - Jediný zdroj pravdy pro **4 české persony**:
+    - `legate` — Římský legát (*Titus Flavius Severus*)
+    - `blackadder` — *Edmund Černá Zmije* (Cynický stratég)
+    - `inquisitor` — *Inkvizitor Malakor* (Ordo Hereticus)
+    - `chess_player` — *Karel Dvořák* (Klubový šachista – civilní, sportovní styl)
   - Obsahuje `BASE_SYSTEM_RULES`, `buildSystemPrompt()`, `buildMoveUserPrompt()` (včetně volitelné Polní rozvědky), `buildChatUserPrompt()`, `fallbackTaunts`, hodnocení bonzáka (`SnitchVerdict`) a seznam `recentTaunts` proti opakování frází.
 - `src/ai/settings.ts` (`320` ř.)
   - Dvoustupňové rozdělení modelů (`fast` / `tactician`) pro Google Gemini, OpenAI, Anthropic a OpenRouter / Custom.
@@ -106,7 +111,7 @@ Celkový rozsah kódu činí přibližně `9 617` řádků napříč `src/`, `sc
   - Zmrazená metadata tvůrce a pomocníků (`Michal Stuchlík`, `majkstuchlik@gmail.com`, `Google Gemini & Antigravity CLI (agy)`, `Blender (headless 2.5D rendery)`, `chess.js & Stockfish WASM`, `MIT License`, `2026`).
   - 32bitový FNV-1a otisk (`EXPECTED_CREDITS_HASH = 'beb2e815'`) + `verifyCreditsIntegrity()` a `verifyDomCreditsIntegrity()`, které při startu i během renderovací smyčky ověřují přítomnost a viditelnost `[data-credits-anchor="footer"]`.
 - **Dokumentace a GitHub Pages:**
-  - `.gitignore`, `LICENSE` (MIT), `README.md`, `AGENTS.md` (symlink `GEMINI.md`), `TASK.md`.
+  - `.gitignore`, `LICENSE` (MIT), `README.md` (`107` ř. — odkaz na živou hru, 36 figurek, 4 persony, návod na bezplatný Gemini klíč, *English Summary*), `AGENTS.md` (symlink `GEMINI.md`), `TASK.md`.
   - `.github/workflows/deploy.yml` — automatický CI/CD build (`npm ci`, `npm run build` na Node 22) a nasazení `./dist` na GitHub Pages při pushi do `main` nebo ručním spuštěním.
 
 ---
@@ -133,8 +138,7 @@ Celkový rozsah kódu činí přibližně `9 617` řádků napříč `src/`, `sc
 ## 4. Náměty na další vylepšení (Backlog pro příště)
 
 - **Auto-save partie & PGN export:** Automatické ukládání rozehrané partie (FEN, historie tahů, chat log, aktivní pohled a konfigurace) do `localStorage` pro přežití refreshu stránky + tlačítko pro stažení/zkopírování partie ve formátu PGN.
-- **Volitelný ukazatel výhody (Eval Bar):** Přepínatelný sloupcový indikátor hodnocení pozice napojený na Stockfish bonzáka (s respektem ke skrývání při běžné hře, aby zůstal zachován prvek překvapení).
-- **Nastavitelná poslušnost AI vůči Polní rozvědce:** Volba režimu taktické disciplíny (např. *Taktik – přísně následuje doporučení velitelů* vs. *Vyvážený* vs. *Tvrdohlavý egoista – hraje čistě podle vlastní intuice LLM bez nápovědy*).
-- **Šachové hodiny & kapitulace/remíza:** Volitelné tempo hry (např. 5+3, 10+0 nebo neomezeně) a tlačítko *Vzdát bitvu* / *Nabídnout příměří* s ostrou reakcí persony v chatu.
-- **Responzivní a dotyková adaptace:** Mobilní/tablet layout mimo pevnou desktopovou `16:9` scénu a podpora přívětivějšího dotykového ovládání.
-- **Další generálové / hlasový výstup:** Rozšíření o další historické persony nebo volitelné čtení hlášek přes Web Speech API (TTS).
+- **Volitelný ukazatel výhody (Eval Bar):** Přepínatelný sloupcový indikátor hodnocení pozice napojený na Stockfish bonzáka (přepínatelný v horní liště se zachováním momentu překvapení při vypnutí).
+- **Poslušnost AI vůči Polní rozvědce / editor vlastní persony:** Přepínač taktické disciplíny AI (např. *Taktik* vs. *Vyvážený* vs. *Volná ruka bez nápovědy*) a možnost nadefinovat si vlastní personu přímo v UI.
+- **Dotykové ovládání & menší displeje:** Doladění responzivity a dotykového ovládání mimo pevnou desktopovou `16:9` scénu.
+- **Šachové hodiny, kapitulace & TTS:** Volitelné tempo hry (např. 5+3, 10+0), možnost vzdát bitvu / nabídnout remízu a volitelné předčítání hlášek přes Web Speech API.
