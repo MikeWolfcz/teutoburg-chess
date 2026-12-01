@@ -69,7 +69,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
   padding: 0.45rem 0.75rem;
   background: rgba(16, 19, 24, 0.92);
   border-bottom: 1px solid var(--border);
@@ -79,8 +81,10 @@ body {
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  flex-wrap: wrap;
+  gap: 4px 0.55rem;
   min-width: 0;
+  max-width: 100%;
 }
 
 .brand-title {
@@ -89,6 +93,7 @@ body {
   letter-spacing: 0.04em;
   color: var(--gold-bright);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .status-pill {
@@ -100,6 +105,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .status-pill.check {
@@ -115,9 +121,11 @@ body {
 
 .top-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
-  flex-shrink: 0;
+  gap: 4px 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .btn-bar {
@@ -129,6 +137,8 @@ body {
   font-weight: 600;
   padding: 0.32rem 0.62rem;
   border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
@@ -169,6 +179,8 @@ body {
   padding: 0.22rem 0.45rem;
   border-radius: 6px;
   border: 1px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .debug-toggle:hover {
@@ -254,6 +266,7 @@ body {
 
 .btn-icon,
 .lbl-short,
+.lbl-debug-compact,
 .portrait-overlay {
   display: none;
 }
@@ -991,6 +1004,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
+  min-width: 0;
   padding: 0.24rem 0.75rem;
   background: rgba(11, 13, 17, 0.96);
   border-top: 1px solid rgba(46, 52, 64, 0.75);
@@ -1000,13 +1014,12 @@ body {
 }
 
 .credits-footer-left {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
+  display: block;
+  flex: 1 1 auto;
   min-width: 0;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .credits-footer a {
@@ -1029,6 +1042,7 @@ body {
   padding: 0;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .credits-footer-btn:hover {
@@ -1322,6 +1336,58 @@ body {
 }
 
 /* =========================================================
+   Kompaktní horní lišta pro menší a střední desktopy / notebooky
+   ========================================================= */
+@media (max-width: 1440px) {
+  .top-bar {
+    padding: 0.36rem 0.6rem;
+    gap: 5px 6px;
+  }
+
+  .brand-group {
+    gap: 4px 0.42rem;
+  }
+
+  .brand-title {
+    font-size: 0.86rem;
+    letter-spacing: 0.03em;
+  }
+
+  .status-pill {
+    font-size: 11.5px;
+    padding: 0.18rem 0.48rem;
+  }
+
+  .tier-btn {
+    font-size: 11px;
+    padding: 0.18rem 0.38rem;
+  }
+
+  .top-actions {
+    gap: 4px 5px;
+  }
+
+  :where(.top-bar) .btn-bar {
+    font-size: 11.5px;
+    padding: 0.24rem 0.46rem;
+  }
+
+  .debug-toggle {
+    font-size: 11.5px;
+    padding: 0.18rem 0.34rem;
+    gap: 0.25rem;
+  }
+
+  .lbl-debug-full {
+    display: none;
+  }
+
+  .lbl-debug-compact {
+    display: inline;
+  }
+}
+
+/* =========================================================
    Mobilní & dotykové rozložení na šířku (Landscape-first)
    ========================================================= */
 @media (max-width: 950px), (orientation: landscape) and (max-height: 560px) {
@@ -1381,6 +1447,7 @@ body {
 
   .brand-group {
     gap: 0.28rem;
+    flex-wrap: nowrap;
     flex-shrink: 0;
   }
 

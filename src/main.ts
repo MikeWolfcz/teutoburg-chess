@@ -233,9 +233,9 @@ class TeutoburgGame {
               <button type="button" class="btn-bar" id="btn-api-settings" title="Nastavení API"><span class="btn-icon" aria-hidden="true">⚙</span><span class="lbl-full">Nastavení API</span><span class="lbl-short">API</span></button>
               <button type="button" class="btn-bar" id="btn-sound-toggle" title="Zapnout / ztlumit zvuk (M)"><span class="sound-icon" aria-hidden="true">🔊</span><span class="lbl-full"> Zvuk</span></button>
               <button type="button" class="btn-bar btn-help" id="btn-help-welcome" title="Jak hrát &amp; rychlé nastavení API klíče">?<span class="lbl-full"> Jak hrát</span></button>
-              <label class="debug-toggle" title="Zobrazit hlášení špeha (Debug) pod zprávou AI">
+              <label class="debug-toggle" title="Hlášení špeha (Debug) – zobrazit hlášení špeha pod zprávou AI">
                 <input type="checkbox" id="chk-snitch-debug" />
-                <span class="lbl-full">Hlášení špeha (Debug)</span><span class="lbl-short">Špeh</span>
+                <span class="lbl-full"><span class="lbl-debug-full">Hlášení špeha (Debug)</span><span class="lbl-debug-compact">Špeh (Debug)</span></span><span class="lbl-short">Špeh</span>
               </label>
             </div>
           </header>
