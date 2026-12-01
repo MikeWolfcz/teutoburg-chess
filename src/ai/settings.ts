@@ -254,6 +254,8 @@ export function createDefaultGameConfig(): GameConfig {
     aiFaction: 'german',
     playerColor: 'w',
     personaId: 'legate',
+    playerMaterial: 'marble',
+    aiMaterial: 'obsidian',
   };
 }
 
@@ -261,20 +263,27 @@ export function loadGameConfig(): GameConfig {
   const defaults = createDefaultGameConfig();
   const isFaction = (v: unknown): v is GameConfig['playerFaction'] =>
     v === 'roman' || v === 'german' || v === 'classic';
+  const isMaterial = (v: unknown): v is GameConfig['playerMaterial'] =>
+    v === 'marble' || v === 'obsidian' || v === 'gold' || v === 'silver' || v === 'bronze';
   try {
     const raw = localStorage.getItem(GAME_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<GameConfig>;
+    const playerColor = parsed.playerColor === 'b' ? 'b' : 'w';
+    const defaultPlayerMat = playerColor === 'w' ? 'marble' : 'obsidian';
+    const defaultAiMat = playerColor === 'w' ? 'obsidian' : 'marble';
     return {
       playerFaction: isFaction(parsed.playerFaction) ? parsed.playerFaction : 'roman',
       aiFaction: isFaction(parsed.aiFaction) ? parsed.aiFaction : 'german',
-      playerColor: parsed.playerColor === 'b' ? 'b' : 'w',
+      playerColor,
       personaId:
         parsed.personaId === 'blackadder' ||
         parsed.personaId === 'inquisitor' ||
         parsed.personaId === 'chess_player'
           ? parsed.personaId
           : 'legate',
+      playerMaterial: isMaterial(parsed.playerMaterial) ? parsed.playerMaterial : defaultPlayerMat,
+      aiMaterial: isMaterial(parsed.aiMaterial) ? parsed.aiMaterial : defaultAiMat,
     };
   } catch {
     return defaults;

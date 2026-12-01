@@ -258,10 +258,18 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: pointer;
+  cursor: grab;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
+}
+
+#board-canvas:active {
+  cursor: grabbing;
+}
+
+#board-canvas.hover-square {
+  cursor: pointer;
 }
 
 .btn-icon,
@@ -614,6 +622,67 @@ body {
   border-color: var(--gold-bright);
   background: rgba(217, 172, 86, 0.16);
   color: var(--gold-bright);
+}
+
+.material-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.32rem;
+}
+
+.mat-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 0.38rem 0.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.24rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+}
+
+.mat-btn:hover {
+  border-color: var(--border-gold);
+  background: var(--bg-elev-2);
+}
+
+.mat-btn.active {
+  border-color: var(--gold-bright);
+  background: rgba(217, 172, 86, 0.18);
+  color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgba(242, 203, 120, 0.35);
+}
+
+.mat-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25), 0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+.mat-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.material-same-warn {
+  display: none;
+  font-size: 0.72rem;
+  color: var(--gold-bright);
+  background: rgba(217, 172, 86, 0.12);
+  border: 1px solid rgba(217, 172, 86, 0.35);
+  border-radius: 6px;
+  padding: 0.34rem 0.58rem;
+}
+
+.material-same-warn.visible {
+  display: block;
 }
 
 .persona-grid {
@@ -1558,6 +1627,24 @@ body {
   .cam-label {
     min-width: 3.1rem;
     font-size: 0.64rem;
+  }
+
+  .material-grid {
+    gap: 0.24rem;
+  }
+
+  .mat-btn {
+    padding: 0.28rem 0.14rem;
+    min-height: 44px;
+  }
+
+  .mat-swatch {
+    width: 18px;
+    height: 18px;
+  }
+
+  .mat-label {
+    font-size: 0.6rem;
   }
 
   .credits-footer {

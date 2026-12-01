@@ -1,6 +1,7 @@
 import { PERSONAS, type PersonaId } from '../ai/personas';
 import { fetchProviderModels, testApiConnection } from '../ai/llmClient';
 import { renderCreditsCardHtml } from '../config/credits';
+import { PIECE_MATERIAL_LIST } from '../render/pieceMaterials';
 import {
   PROVIDER_META,
   getActiveModel,
@@ -16,7 +17,7 @@ import type {
   ModelTier,
   PlayerColor,
 } from '../types/game';
-import type { Faction, PieceColor, PieceType } from '../types/manifest';
+import type { Faction, PieceColor, PieceMaterialId, PieceType } from '../types/manifest';
 
 function escapeHtml(text: string): string {
   return text
@@ -24,6 +25,26 @@ function escapeHtml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function renderMaterialPickerHtml(groupName: string, selectedId: PieceMaterialId): string {
+  return `
+    <div class="material-grid" data-mat-group="${escapeHtml(groupName)}">
+      ${PIECE_MATERIAL_LIST.map(
+        (m) => `
+          <button
+            type="button"
+            class="mat-btn ${selectedId === m.id ? 'active' : ''}"
+            data-mat-val="${m.id}"
+            title="${escapeHtml(`${m.label} – ${m.description}`)}"
+          >
+            <span class="mat-swatch" style="background:${m.swatchCss};border-color:${m.accentCss};"></span>
+            <span class="mat-label">${escapeHtml(m.shortLabel)}</span>
+          </button>
+        `,
+      ).join('')}
+    </div>
+  `;
 }
 
 export function openNewGameModal(params: {
@@ -85,15 +106,29 @@ export function openNewGameModal(params: {
         </div>
 
         <div class="field-group">
-          <label>Tvoje barva a orientace desky</label>
+          <label>Tvoje barva a orientace kamery</label>
           <div class="segmented" data-group="playerColor">
             <button type="button" class="seg-btn ${draft.playerColor === 'w' ? 'active' : ''}" data-val="w">
-              Bílá (mramor · začínáš)
+              Bílá (začínáš)
             </button>
             <button type="button" class="seg-btn ${draft.playerColor === 'b' ? 'active' : ''}" data-val="b">
-              Černá (obsidián · deska se otočí)
+              Černá (kamera se otočí)
             </button>
           </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label>Materiál tvých figurek</label>
+            ${renderMaterialPickerHtml('playerMaterial', draft.playerMaterial)}
+          </div>
+          <div class="field-group">
+            <label>Materiál figurek soupeře (AI)</label>
+            ${renderMaterialPickerHtml('aiMaterial', draft.aiMaterial)}
+          </div>
+        </div>
+        <div class="material-same-warn ${draft.playerMaterial === draft.aiMaterial ? 'visible' : ''}" id="ng-material-warn">
+          Stejný materiál na obou stranách – pro přehlednost se přidá rozlišovací proužek na podstavec.
         </div>
 
         <div class="field-group">
@@ -130,6 +165,20 @@ export function openNewGameModal(params: {
 
   const close = () => backdrop.remove();
 
+  const syncMaterialUi = () => {
+    backdrop.querySelectorAll<HTMLDivElement>('[data-mat-group]').forEach((groupEl) => {
+      const groupName = groupEl.dataset.matGroup as 'playerMaterial' | 'aiMaterial';
+      const activeId = draft[groupName];
+      groupEl.querySelectorAll<HTMLButtonElement>('[data-mat-val]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.matVal === activeId);
+      });
+    });
+    const warnEl = backdrop.querySelector('#ng-material-warn');
+    if (warnEl) {
+      warnEl.classList.toggle('visible', draft.playerMaterial === draft.aiMaterial);
+    }
+  };
+
   backdrop.querySelectorAll<HTMLButtonElement>('[data-group] .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const group = btn.parentElement?.dataset.group;
@@ -139,7 +188,28 @@ export function openNewGameModal(params: {
       btn.classList.add('active');
       if (group === 'playerFaction') draft.playerFaction = val as Faction;
       if (group === 'aiFaction') draft.aiFaction = val as Faction;
-      if (group === 'playerColor') draft.playerColor = val as PlayerColor;
+      if (group === 'playerColor') {
+        const nextColor = val as PlayerColor;
+        const isDefaultPair =
+          (draft.playerMaterial === 'marble' && draft.aiMaterial === 'obsidian') ||
+          (draft.playerMaterial === 'obsidian' && draft.aiMaterial === 'marble');
+        draft.playerColor = nextColor;
+        if (isDefaultPair) {
+          draft.playerMaterial = nextColor === 'w' ? 'marble' : 'obsidian';
+          draft.aiMaterial = nextColor === 'w' ? 'obsidian' : 'marble';
+          syncMaterialUi();
+        }
+      }
+    });
+  });
+
+  backdrop.querySelectorAll<HTMLButtonElement>('[data-mat-group] [data-mat-val]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const group = btn.parentElement?.dataset.matGroup as 'playerMaterial' | 'aiMaterial' | undefined;
+      const val = btn.dataset.matVal as PieceMaterialId | undefined;
+      if (!group || !val) return;
+      draft[group] = val;
+      syncMaterialUi();
     });
   });
 
@@ -240,8 +310,12 @@ function populateTierDropdown(
 export function openApiSettingsModal(params: {
   initialSettings: ApiSettings;
   onSave: (settings: ApiSettings) => void;
+  gameConfig?: GameConfig;
+  onChangeMaterials?: (playerMaterial: PieceMaterialId, aiMaterial: PieceMaterialId) => void;
 }): HTMLElement {
-  const { initialSettings, onSave } = params;
+  const { initialSettings, onSave, gameConfig, onChangeMaterials } = params;
+  let livePlayerMat: PieceMaterialId = gameConfig?.playerMaterial ?? 'marble';
+  let liveAiMat: PieceMaterialId = gameConfig?.aiMaterial ?? 'obsidian';
   const draft: ApiSettings = {
     activeProvider: initialSettings.activeProvider,
     activeTier: initialSettings.activeTier,
@@ -370,6 +444,32 @@ export function openApiSettingsModal(params: {
           <input type="checkbox" id="api-use-proxy" ${draft.useLocalProxy ? 'checked' : ''} />
           <span>Použít lokální Vite proxy (<code>/api/llm</code>) – výchozí vypnuto pro přímé volání z prohlížeče / GitHub Pages</span>
         </label>
+
+        ${
+          gameConfig
+            ? `
+          <div class="tier-section">
+            <div class="tier-section-head">
+              <strong>🎨 3D Materiály figurek (okamžitý náhled)</strong>
+              <span>Změna se ihned projeví na rozehrané desce</span>
+            </div>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label>Tvoje figurky</label>
+                ${renderMaterialPickerHtml('livePlayerMaterial', livePlayerMat)}
+              </div>
+              <div class="field-group">
+                <label>Figurky soupeře (AI)</label>
+                ${renderMaterialPickerHtml('liveAiMaterial', liveAiMat)}
+              </div>
+            </div>
+            <div class="material-same-warn ${livePlayerMat === liveAiMat ? 'visible' : ''}" id="api-material-warn">
+              Stejný materiál na obou stranách – aktivní rozlišovací proužek na podstavci.
+            </div>
+          </div>
+        `
+            : ''
+        }
 
         ${renderCreditsCardHtml()}
       </div>
@@ -567,6 +667,24 @@ export function openApiSettingsModal(params: {
     testStatus.className = `test-status ${res.ok ? 'ok' : 'err'}`;
   });
 
+  backdrop.querySelectorAll<HTMLButtonElement>('[data-mat-group] [data-mat-val]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const group = btn.parentElement?.dataset.matGroup;
+      const val = btn.dataset.matVal as PieceMaterialId | undefined;
+      if (!group || !val) return;
+      if (group === 'livePlayerMaterial') livePlayerMat = val;
+      if (group === 'liveAiMaterial') liveAiMat = val;
+      btn.parentElement?.querySelectorAll('[data-mat-val]').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      const warnEl = backdrop.querySelector('#api-material-warn');
+      if (warnEl) {
+        warnEl.classList.toggle('visible', livePlayerMat === liveAiMat);
+      }
+      onChangeMaterials?.(livePlayerMat, liveAiMat);
+    });
+  });
+
   const close = () => backdrop.remove();
   backdrop.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', close));
   backdrop.addEventListener('click', (e) => {
@@ -613,7 +731,7 @@ export function openWelcomeModal(params: {
 
       <div class="modal-body welcome-body">
         <p class="welcome-intro">
-          Čekají tě 2.5D šachy proti ostrým AI personám (Římský legát, Černá Zmije, Inkvizitor),
+          Čekají tě 3D šachy proti ostrým AI personám (Římský legát, Černá Zmije, Inkvizitor),
           které pohotově komentují každý tvůj tah. Hra běží 100 % přímo v prohlížeči (BYOK – Bring Your Own Key)
           a tvůj klíč se nikam neposílá ani neukládá na cizí server – zůstává výhradně lokálně v tomto prohlížeči.
         </p>

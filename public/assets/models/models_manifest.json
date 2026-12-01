@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "units": "meters",
+  "coordinateSystem": "glTF_Y_UP",
+  "tileSize": 1.0,
+  "boardSurfaceY": 0.0,
+  "boardBounds": {
+    "playingField": {
+      "minX": -4.0,
+      "maxX": 4.0,
+      "minZ": -4.0,
+      "maxZ": 4.0
+    },
+    "a1Center": {
+      "x": -3.5,
+      "y": 0.0,
+      "z": 3.5
+    },
+    "h8Center": {
+      "x": 3.5,
+      "y": 0.0,
+      "z": -3.5
+    },
+    "a1IsDark": true
+  },
+  "frontAxis": "+Z",
+  "facingYawRad": {
+    "white": 3.141593,
+    "black": 0.0
+  },
+  "pieceMaterialSlots": [
+    "piece_body",
+    "piece_accent"
+  ],
+  "board": {
+    "file": "assets/models/board.glb",
+    "width": 9.544,
+    "depth": 9.544,
+    "height": 0.585,
+    "minY": -0.5,
+    "maxY": 0.085,
+    "triangles": 8392,
+    "fileSizeBytes": 454328,
+    "materials": [
+      "board_tile_light",
+      "board_tile_dark",
+      "board_frame_wood",
+      "board_frame_stone",
+      "board_frame_bronze"
+    ]
+  },
+  "pieces": {
+    "roman_p": {
+      "faction": "roman",
+      "type": "p",
+      "file": "assets/models/pieces/roman_p.glb",
+      "height": 1.1994,
+      "radius": 0.36,
+      "boundingRadius": 0.3891,
+      "triangles": 3412,
+      "fileSizeBytes": 83644,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "roman_r": {
+      "faction": "roman",
+      "type": "r",
+      "file": "assets/models/pieces/roman_r.glb",
+      "height": 1.295,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 3548,
+      "fileSizeBytes": 135200,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "roman_n": {
+      "faction": "roman",
+      "type": "n",
+      "file": "assets/models/pieces/roman_n.glb",
+      "height": 1.505,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 5572,
+      "fileSizeBytes": 161220,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "roman_b": {
+      "faction": "roman",
+      "type": "b",
+      "file": "assets/models/pieces/roman_b.glb",
+      "height": 1.6635,
+      "radius": 0.36,
+      "boundingRadius": 0.3614,
+      "triangles": 5108,
+      "fileSizeBytes": 121320,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "roman_q": {
+      "faction": "roman",
+      "type": "q",
+      "file": "assets/models/pieces/roman_q.glb",
+      "height": 1.7731,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 5436,
+      "fileSizeBytes": 119120,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "roman_k": {
+      "faction": "roman",
+      "type": "k",
+      "file": "assets/models/pieces/roman_k.glb",
+      "height": 1.981,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 7244,
+      "fileSizeBytes": 149600,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "german_p": {
+      "faction": "german",
+      "type": "p",
+      "file": "assets/models/pieces/german_p.glb",
+      "height": 1.1769,
+      "radius": 0.3682,
+      "boundingRadius": 0.5168,
+      "triangles": 1612,
+      "fileSizeBytes": 61952,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "german_r": {
+      "faction": "german",
+      "type": "r",
+      "file": "assets/models/pieces/german_r.glb",
+      "height": 1.185,
+      "radius": 0.3682,
+      "boundingRadius": 0.3682,
+      "triangles": 4056,
+      "fileSizeBytes": 216016,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "german_n": {
+      "faction": "german",
+      "type": "n",
+      "file": "assets/models/pieces/german_n.glb",
+      "height": 1.3915,
+      "radius": 0.3682,
+      "boundingRadius": 0.4295,
+      "triangles": 1960,
+      "fileSizeBytes": 106284,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "german_b": {
+      "faction": "german",
+      "type": "b",
+      "file": "assets/models/pieces/german_b.glb",
+      "height": 1.39,
+      "radius": 0.3682,
+      "boundingRadius": 0.3682,
+      "triangles": 2080,
+      "fileSizeBytes": 96588,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "german_q": {
+      "faction": "german",
+      "type": "q",
+      "file": "assets/models/pieces/german_q.glb",
+      "height": 1.7137,
+      "radius": 0.3682,
+      "boundingRadius": 0.3682,
+      "triangles": 4800,
+      "fileSizeBytes": 134700,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "german_k": {
+      "faction": "german",
+      "type": "k",
+      "file": "assets/models/pieces/german_k.glb",
+      "height": 2.0729,
+      "radius": 0.3682,
+      "boundingRadius": 0.4882,
+      "triangles": 3424,
+      "fileSizeBytes": 136524,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "classic_p": {
+      "faction": "classic",
+      "type": "p",
+      "file": "assets/models/pieces/classic_p.glb",
+      "height": 1.0722,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 5392,
+      "fileSizeBytes": 113196,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "classic_r": {
+      "faction": "classic",
+      "type": "r",
+      "file": "assets/models/pieces/classic_r.glb",
+      "height": 1.1945,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 4768,
+      "fileSizeBytes": 124092,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "classic_n": {
+      "faction": "classic",
+      "type": "n",
+      "file": "assets/models/pieces/classic_n.glb",
+      "height": 1.2943,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 4368,
+      "fileSizeBytes": 122032,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "classic_b": {
+      "faction": "classic",
+      "type": "b",
+      "file": "assets/models/pieces/classic_b.glb",
+      "height": 1.469,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 5292,
+      "fileSizeBytes": 111444,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "classic_q": {
+      "faction": "classic",
+      "type": "q",
+      "file": "assets/models/pieces/classic_q.glb",
+      "height": 1.571,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 9256,
+      "fileSizeBytes": 188560,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    },
+    "classic_k": {
+      "faction": "classic",
+      "type": "k",
+      "file": "assets/models/pieces/classic_k.glb",
+      "height": 1.772,
+      "radius": 0.36,
+      "boundingRadius": 0.36,
+      "triangles": 6544,
+      "fileSizeBytes": 141704,
+      "materials": [
+        "piece_body",
+        "piece_accent"
+      ]
+    }
+  }
+}

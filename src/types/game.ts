@@ -1,5 +1,5 @@
 import type { PersonaId, SnitchVerdict } from '../ai/personas';
-import type { Faction, PieceType } from './manifest';
+import type { Faction, PieceMaterialId, PieceType } from './manifest';
 
 export type PlayerColor = 'w' | 'b';
 
@@ -34,6 +34,8 @@ export interface GameConfig {
   aiFaction: Faction;
   playerColor: PlayerColor;
   personaId: PersonaId;
+  playerMaterial: PieceMaterialId;
+  aiMaterial: PieceMaterialId;
 }
 
 export interface ChatMessage {

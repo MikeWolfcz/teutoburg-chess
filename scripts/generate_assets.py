@@ -2067,12 +2067,13 @@ def generate_preview_sheet(piece_files: dict[str, Path], out_path: Path) -> None
 # ==============================================================================
 
 
-def parse_cli_args() -> tuple[set[str] | None, set[str] | None, bool]:
-    """Přečte volitelné parametry `--only key1 ...`, `--faction classic ...` a `--boards-only` za `--`."""
+def parse_cli_args() -> tuple[set[str] | None, set[str] | None, bool, bool]:
+    """Přečte volitelné parametry `--only key1 ...`, `--faction classic ...`, `--boards-only` a `--export-glb` za `--`."""
     if "--" not in sys.argv:
-        return None, None, False
+        return None, None, False, False
     script_args = sys.argv[sys.argv.index("--") + 1 :]
     boards_only = "--boards-only" in script_args
+    export_glb = "--export-glb" in script_args
 
     only_keys: set[str] | None = None
     if "--only" in script_args:
@@ -2099,7 +2100,7 @@ def parse_cli_args() -> tuple[set[str] | None, set[str] | None, bool]:
         if factions:
             only_factions = factions
 
-    return only_keys, only_factions, boards_only
+    return only_keys, only_factions, boards_only, export_glb
 
 
 def render_board_views(
@@ -2167,7 +2168,20 @@ def render_board_views(
 
 
 def main() -> None:
-    only_keys, only_factions, boards_only = parse_cli_args()
+    only_keys, only_factions, boards_only, export_glb = parse_cli_args()
+    if export_glb:
+        scripts_dir = str(Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import export_glb as glb_exporter
+
+        glb_exporter.export_all_glb(
+            sys.modules[__name__],
+            only_factions=only_factions,
+            boards_only=boards_only,
+        )
+        return
+
     os.makedirs(PIECES_DIR, exist_ok=True)
     clear_scene()
 

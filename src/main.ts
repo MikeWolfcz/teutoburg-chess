@@ -22,7 +22,7 @@ import {
 } from './config/credits';
 import { buildFieldIntelligence } from './engine/fieldIntel';
 import { StockfishSnitch } from './engine/snitchWorker';
-import { IsometricRenderer, type ActiveMoveAnimation } from './render/isometricRenderer';
+import { ThreeBoardRenderer, type ActiveMoveAnimation } from './render/threeBoardRenderer';
 import {
   openApiSettingsModal,
   openNewGameModal,
@@ -30,9 +30,8 @@ import {
   showPromotionOverlay,
 } from './ui/modals';
 import type { ApiSettings, ChatMessage, GameConfig, ModelTier } from './types/game';
-import type { CameraViewId, Faction, IsoViewId, PieceColor, PieceType } from './types/manifest';
+import type { Faction, PieceColor, PieceType } from './types/manifest';
 
-const ISO_ORDER: IsoViewId[] = ['iso_0', 'iso_90', 'iso_180', 'iso_270'];
 const PORTRAIT_DISMISSED_SESSION_KEY = 'teutoburg_portrait_dismissed';
 
 function isPortraitOverlayDismissed(): boolean {
@@ -93,7 +92,7 @@ function getThinkingLabel(config: GameConfig): string {
 
 class TeutoburgGame {
   private root: HTMLElement;
-  private renderer!: IsometricRenderer;
+  private renderer!: ThreeBoardRenderer;
   private snitch = new StockfishSnitch();
   private sound = new SoundEngine();
   private chess = new Chess();
@@ -108,17 +107,13 @@ class TeutoburgGame {
   private pendingPromo: { from: Square; to: Square; overlay: HTMLElement } | null = null;
 
   private isAiThinking = false;
-  private activeView: CameraViewId = 'iso_0';
-  private lastIsoView: IsoViewId = 'iso_0';
   private turnGeneration = 0;
   private showSnitchDebug = false;
   private recentTaunts: string[] = [];
   private chatMessages: ChatMessage[] = [];
-  private activePointerId: number | null = null;
-  private pointerDownSquare: Square | null = null;
+  private activePointers = new Set<number>();
   private pointerDownPos: { x: number; y: number } | null = null;
-  private pointerDragged = false;
-  private wasAlreadySelectedOnDown = false;
+  private pointerMultiTouch = false;
 
   // UI elementy
   private canvas!: HTMLCanvasElement;
@@ -163,17 +158,18 @@ class TeutoburgGame {
     }
 
     try {
-      this.renderer = await IsometricRenderer.create(this.canvas);
+      this.renderer = await ThreeBoardRenderer.create(this.canvas);
     } catch (err) {
       this.appendMessage({
         id: crypto.randomUUID(),
         sender: 'system',
-        text: `Chyba načtení 2.5D grafiky: ${String(err)}`,
+        text: `Chyba načtení 3D scény: ${String(err)}`,
         timestamp: Date.now(),
       });
       return;
     }
 
+    this.renderer.onCameraChange = () => this.updateCameraHud();
     this.bindEvents();
     this.renderer.resize();
     this.renderer.startLoop(() => {
@@ -187,7 +183,8 @@ class TeutoburgGame {
         playerFaction: this.config.playerFaction,
         aiFaction: this.config.aiFaction,
         playerColor: this.config.playerColor,
-        view: this.activeView,
+        playerMaterial: this.config.playerMaterial,
+        aiMaterial: this.config.aiMaterial,
         selectedSquare: this.selectedSquare,
         hoveredSquare: this.hoveredSquare,
         legalTargets: this.getLegalTargetsForSelected(),
@@ -247,17 +244,20 @@ class TeutoburgGame {
 
           <div class="canvas-wrap" id="canvas-wrap">
             <canvas id="board-canvas"></canvas>
-            <div class="camera-hud" role="group" aria-label="Ovládání kamery">
+            <div class="camera-hud" role="group" aria-label="Ovládání 3D kamery">
               <button type="button" class="cam-btn" id="btn-cam-ccw" title="Otočit kameru o 90° proti směru hodinových ručiček (Q)">
                 ↺ <kbd class="cam-kbd">Q</kbd>
               </button>
-              <span class="cam-label" id="cam-view-label">Úhel 1/4</span>
+              <span class="cam-label" id="cam-view-label">0°</span>
               <button type="button" class="cam-btn" id="btn-cam-cw" title="Otočit kameru o 90° po směru hodinových ručiček (E)">
                 ↻ <kbd class="cam-kbd">E</kbd>
               </button>
               <span class="cam-sep"></span>
               <button type="button" class="cam-btn" id="btn-cam-top" title="Taktický pohled kolmo shora (T)">
                 👁<span class="cam-top-text"> Shora</span> <kbd class="cam-kbd">T</kbd>
+              </button>
+              <button type="button" class="cam-btn" id="btn-cam-reset" title="Resetovat kameru za hráčovu stranu (R)">
+                ⟲ <kbd class="cam-kbd">R</kbd>
               </button>
             </div>
           </div>
@@ -375,145 +375,76 @@ class TeutoburgGame {
     window.addEventListener('pointerdown', unlockAudio, { once: true });
     window.addEventListener('keydown', unlockAudio, { once: true });
 
-    const POINTER_HIT_TOLERANCE_PX = 12;
+    const CLICK_DRAG_THRESHOLD_PX = 6;
 
     this.canvas.addEventListener('pointerdown', (e) => {
+      this.activePointers.add(e.pointerId);
+      if (this.activePointers.size > 1) {
+        this.pointerMultiTouch = true;
+        this.pointerDownPos = null;
+        return;
+      }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (this.pendingPromo || this.isAiThinking || this.chess.isGameOver()) return;
-      if (this.chess.turn() !== this.config.playerColor) return;
-      if (this.activePointerId !== null) return;
-
-      if (e.pointerType !== 'mouse') {
-        e.preventDefault();
-      }
-      try {
-        this.canvas.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignoruj případné omezení pointer capture v některých prohlížečích
-      }
-
-      const sq = this.renderer.hitTest(
-        e.clientX,
-        e.clientY,
-        this.activeView,
-        POINTER_HIT_TOLERANCE_PX,
-      );
-
-      this.activePointerId = e.pointerId;
-      this.pointerDownSquare = sq;
+      this.pointerMultiTouch = false;
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
-      this.pointerDragged = false;
-      this.wasAlreadySelectedOnDown = sq !== null && sq === this.selectedSquare;
-
-      if (!sq) {
-        this.selectedSquare = null;
-        return;
-      }
-
-      if (this.selectedSquare && this.isLegalTarget(this.selectedSquare, sq)) {
-        return;
-      }
-
-      const piece = this.chess.get(sq);
-      if (piece && piece.color === this.config.playerColor) {
-        this.selectedSquare = sq;
-      } else {
-        this.selectedSquare = null;
-      }
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (this.pendingPromo || this.isAiThinking || this.chess.isGameOver()) {
+      if (
+        e.pointerType === 'mouse' &&
+        e.buttons === 0 &&
+        !this.pendingPromo &&
+        !this.isAiThinking &&
+        !this.chess.isGameOver() &&
+        this.chess.turn() === this.config.playerColor
+      ) {
+        this.hoveredSquare = this.renderer.hitTest(e.clientX, e.clientY);
+        this.canvas.classList.toggle('hover-square', this.hoveredSquare !== null);
+      } else {
         this.hoveredSquare = null;
-        return;
-      }
-
-      if (this.activePointerId !== null) {
-        if (e.pointerId !== this.activePointerId) return;
-        if (this.pointerDownPos) {
-          const dist = Math.hypot(
-            e.clientX - this.pointerDownPos.x,
-            e.clientY - this.pointerDownPos.y,
-          );
-          if (dist > 8) {
-            this.pointerDragged = true;
-          }
-        }
-        this.hoveredSquare = this.renderer.hitTest(
-          e.clientX,
-          e.clientY,
-          this.activeView,
-          POINTER_HIT_TOLERANCE_PX,
-        );
-        return;
-      }
-
-      if (e.pointerType === 'mouse') {
-        this.hoveredSquare = this.renderer.hitTest(e.clientX, e.clientY, this.activeView, 0);
+        this.canvas.classList.remove('hover-square');
       }
     });
 
     this.canvas.addEventListener('pointerup', (e) => {
-      if (e.pointerId !== this.activePointerId) return;
-      try {
-        if (this.canvas.hasPointerCapture(e.pointerId)) {
-          this.canvas.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        // Ignoruj
+      this.activePointers.delete(e.pointerId);
+      const downPos = this.pointerDownPos;
+      const wasMulti = this.pointerMultiTouch;
+      if (this.activePointers.size === 0) {
+        this.pointerDownPos = null;
+        this.pointerMultiTouch = false;
       }
 
-      const downSq = this.pointerDownSquare;
-      const wasAlreadySelected = this.wasAlreadySelectedOnDown;
-      const dragged = this.pointerDragged;
-      this.resetPointerState();
+      if (wasMulti || !downPos) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-      if (e.pointerType !== 'mouse') {
-        this.hoveredSquare = null;
-      }
+      const movedDist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (movedDist >= CLICK_DRAG_THRESHOLD_PX) return;
 
       if (this.pendingPromo || this.isAiThinking || this.chess.isGameOver()) return;
       if (this.chess.turn() !== this.config.playerColor) return;
 
-      const upSq = this.renderer.hitTest(
-        e.clientX,
-        e.clientY,
-        this.activeView,
-        POINTER_HIT_TOLERANCE_PX,
-      );
-
-      if (!upSq) {
-        if (!dragged) {
-          this.selectedSquare = null;
-        }
+      const sq = this.renderer.hitTest(e.clientX, e.clientY);
+      if (!sq) {
+        this.selectedSquare = null;
         return;
       }
-
-      if (upSq === downSq && !dragged) {
-        if (wasAlreadySelected) {
-          this.selectedSquare = null;
-        } else if (this.selectedSquare && this.selectedSquare !== upSq) {
-          this.handleSquareClick(upSq);
-        }
-        return;
-      }
-
-      if (this.selectedSquare && this.isLegalTarget(this.selectedSquare, upSq)) {
-        this.handleSquareClick(upSq);
-      } else if (!dragged) {
-        this.handleSquareClick(upSq);
-      }
+      this.handleSquareClick(sq);
     });
 
     this.canvas.addEventListener('pointercancel', (e) => {
-      if (e.pointerId !== this.activePointerId) return;
-      this.resetPointerState();
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 0) {
+        this.resetPointerState();
+      }
       this.hoveredSquare = null;
+      this.canvas.classList.remove('hover-square');
     });
 
     this.canvas.addEventListener('pointerleave', (e) => {
-      if (e.pointerType === 'mouse' && this.activePointerId === null) {
+      if (e.pointerType === 'mouse') {
         this.hoveredSquare = null;
+        this.canvas.classList.remove('hover-square');
       }
     });
 
@@ -535,6 +466,10 @@ class TeutoburgGame {
 
     this.btnCamTop.addEventListener('click', () => {
       this.toggleTopDown();
+    });
+
+    this.root.querySelector('#btn-cam-reset')?.addEventListener('click', () => {
+      this.resetCameraView();
     });
 
     window.addEventListener('keydown', (e) => {
@@ -561,6 +496,9 @@ class TeutoburgGame {
       } else if (key === 't') {
         e.preventDefault();
         this.toggleTopDown();
+      } else if (key === 'r') {
+        e.preventDefault();
+        this.resetCameraView();
       } else if (key === 'm') {
         e.preventDefault();
         this.toggleSoundMute();
@@ -682,6 +620,11 @@ class TeutoburgGame {
   private openApiSettings(reopenNewGameAfterSave = false): void {
     openApiSettingsModal({
       initialSettings: this.apiSettings,
+      gameConfig: this.config,
+      onChangeMaterials: (playerMaterial, aiMaterial) => {
+        this.config = { ...this.config, playerMaterial, aiMaterial };
+        saveGameConfig(this.config);
+      },
       onSave: (next) => {
         this.apiSettings = next;
         saveApiSettings(next);
@@ -701,8 +644,7 @@ class TeutoburgGame {
     this.resetPointerState();
     this.clearPendingPromotion();
     this.config = cfg;
-    this.lastIsoView = cfg.playerColor === 'b' ? 'iso_180' : 'iso_0';
-    this.activeView = this.lastIsoView;
+    this.renderer.resetCamera(cfg.playerColor, !triggerAiIfBlack);
     this.updateCameraHud();
     this.chess = new Chess();
     this.selectedSquare = null;
@@ -740,38 +682,38 @@ class TeutoburgGame {
   }
 
   private rotateCamera(delta: 1 | -1): void {
-    const idx = ISO_ORDER.indexOf(this.lastIsoView);
-    const nextIdx = (idx + delta + ISO_ORDER.length) % ISO_ORDER.length;
-    this.lastIsoView = ISO_ORDER[nextIdx];
-    this.activeView = this.lastIsoView;
+    this.renderer.rotateByStep(delta);
     this.hoveredSquare = null;
     this.updateCameraHud();
   }
 
   private toggleTopDown(): void {
-    this.activeView = this.activeView === 'top_down' ? this.lastIsoView : 'top_down';
+    this.renderer.toggleTopDown();
+    this.hoveredSquare = null;
+    this.updateCameraHud();
+  }
+
+  private resetCameraView(): void {
+    this.renderer.resetCamera(this.config.playerColor, false);
     this.hoveredSquare = null;
     this.updateCameraHud();
   }
 
   private updateCameraHud(): void {
-    if (this.activeView === 'top_down') {
-      this.camViewLabelEl.textContent = 'Taktický shora';
+    if (!this.renderer) return;
+    if (this.renderer.isTopDown()) {
+      this.camViewLabelEl.textContent = 'Shora';
       this.btnCamTop.classList.add('active');
     } else {
-      const idx = ISO_ORDER.indexOf(this.activeView);
-      this.camViewLabelEl.textContent = `Úhel ${idx + 1}/4`;
+      this.camViewLabelEl.textContent = `${this.renderer.getAzimuthDeg()}°`;
       this.btnCamTop.classList.remove('active');
     }
-    window.requestAnimationFrame(() => this.renderer?.resize());
   }
 
   private resetPointerState(): void {
-    this.activePointerId = null;
-    this.pointerDownSquare = null;
+    this.activePointers.clear();
     this.pointerDownPos = null;
-    this.pointerDragged = false;
-    this.wasAlreadySelectedOnDown = false;
+    this.pointerMultiTouch = false;
   }
 
   private isLegalTarget(from: Square, to: Square): boolean {
@@ -860,26 +802,44 @@ class TeutoburgGame {
     }
   }
 
-  private triggerMoveAnimation(move: Move, movingFaction: Faction, capturedFaction: Faction): void {
-    const movingColor: PieceColor = move.color === 'w' ? 'white' : 'black';
-    const capturedColor: PieceColor = move.color === 'w' ? 'black' : 'white';
+  private triggerMoveAnimation(move: Move, movingFaction: Faction, capturedFaction: Faction): number {
+    const capturedColor: 'w' | 'b' = move.color === 'w' ? 'b' : 'w';
     const capturedSquare: Square | undefined = move.isEnPassant()
       ? (`${move.to[0]}${move.from[1]}` as Square)
       : move.captured
         ? move.to
         : undefined;
 
+    let castleRookFrom: Square | undefined;
+    let castleRookTo: Square | undefined;
+    const rank = move.color === 'w' ? '1' : '8';
+    if (move.isKingsideCastle()) {
+      castleRookFrom = `h${rank}` as Square;
+      castleRookTo = `f${rank}` as Square;
+    } else if (move.isQueensideCastle()) {
+      castleRookFrom = `a${rank}` as Square;
+      castleRookTo = `d${rank}` as Square;
+    }
+
+    const durationMs = move.piece === 'n' ? 280 : 230;
     this.animation = {
       from: move.from,
       to: move.to,
-      pieceKey: `${movingFaction}_${movingColor}_${move.piece}`,
-      capturedKey: move.captured
-        ? `${capturedFaction}_${capturedColor}_${move.captured}`
-        : undefined,
+      movingColor: move.color,
+      movingFaction,
+      movingType: move.piece,
+      capturedColor: move.captured ? capturedColor : undefined,
+      capturedFaction: move.captured ? capturedFaction : undefined,
+      capturedType: move.captured ? move.captured : undefined,
       capturedSquare,
+      castleRookFrom,
+      castleRookTo,
+      isKnightJump: move.piece === 'n',
+      isCapture: Boolean(move.captured),
       startTime: performance.now(),
-      durationMs: 220,
+      durationMs,
     };
+    return durationMs;
   }
 
   private async executePlayerMove(
@@ -899,11 +859,11 @@ class TeutoburgGame {
     this.selectedSquare = null;
     this.hoveredSquare = null;
     this.lastMove = { from: move.from, to: move.to };
-    this.triggerMoveAnimation(move, this.config.playerFaction, this.config.aiFaction);
+    const animDuration = this.triggerMoveAnimation(move, this.config.playerFaction, this.config.aiFaction);
     this.refreshHeaderAndSidebars();
 
     const gen = this.turnGeneration;
-    this.scheduleMoveSound(move, gen);
+    this.scheduleMoveSound(move, gen, Math.max(120, animDuration - 25));
 
     const typedMsg = this.chatInputEl.value.trim();
     if (typedMsg) {
@@ -983,8 +943,8 @@ class TeutoburgGame {
     const applied = this.chess.move(chosenMoveObj);
 
     this.lastMove = { from: applied.from, to: applied.to };
-    this.triggerMoveAnimation(applied, this.config.aiFaction, this.config.playerFaction);
-    this.scheduleMoveSound(applied, gen);
+    const aiAnimDuration = this.triggerMoveAnimation(applied, this.config.aiFaction, this.config.playerFaction);
+    this.scheduleMoveSound(applied, gen, Math.max(120, aiAnimDuration - 25));
 
     this.recentTaunts = [...this.recentTaunts, result.taunt].slice(-5);
     this.appendMessage({
@@ -1064,7 +1024,7 @@ class TeutoburgGame {
     this.btnSoundToggle.setAttribute('aria-label', muted ? 'Zvuk ztlumený' : 'Zvuk zapnutý');
   }
 
-  private scheduleMoveSound(move: Move, gen: number): void {
+  private scheduleMoveSound(move: Move, gen: number, delayMs = 205): void {
     const isGameOver = this.chess.isGameOver();
     let gameOverResult: GameOverSoundResult | null = null;
     if (isGameOver) {
@@ -1101,7 +1061,7 @@ class TeutoburgGame {
           }
         }, 120);
       }
-    }, 195);
+    }, delayMs);
   }
 
   private handleUndo(): void {
