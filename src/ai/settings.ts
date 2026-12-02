@@ -1,6 +1,7 @@
 import type {
   ApiProvider,
   ApiSettings,
+  DifficultyLevel,
   FetchedModelOption,
   GameConfig,
   ModelTier,
@@ -99,7 +100,54 @@ export const PROVIDER_META: Record<ApiProvider, ProviderPresetMeta> = {
 
 const API_STORAGE_KEY = 'teutoburg_chess_api_settings_v1';
 const GAME_STORAGE_KEY = 'teutoburg_chess_game_config_v1';
+export const DIFFICULTY_STORAGE_KEY = 'teutoburg_difficulty';
 export const WELCOME_DISMISSED_KEY = 'teutoburg_welcome_dismissed';
+
+export const DIFFICULTY_META: Record<
+  DifficultyLevel,
+  { id: DifficultyLevel; label: string; description: string }
+> = {
+  easy: {
+    id: 'easy',
+    label: 'Snadná',
+    description: 'Uvolněný soupeř s občasnými chybami; AI bez nápovědy Stockfishe.',
+  },
+  normal: {
+    id: 'normal',
+    label: 'Normální',
+    description: 'Vyrovnaná klubová partie (~1450 Elo); Polní rozvědka dává 3 návrhy.',
+  },
+  hard: {
+    id: 'hard',
+    label: 'Těžká',
+    description: 'Plná síla Stockfishe a nemilosrdná taktika s hlubokou analýzou.',
+  },
+};
+
+export function isDifficultyLevel(v: unknown): v is DifficultyLevel {
+  return v === 'easy' || v === 'normal' || v === 'hard';
+}
+
+export function getDifficultyLabel(level: DifficultyLevel): string {
+  return DIFFICULTY_META[level].label;
+}
+
+export function loadDifficulty(): DifficultyLevel {
+  try {
+    const raw = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+    return isDifficultyLevel(raw) ? raw : 'normal';
+  } catch {
+    return 'normal';
+  }
+}
+
+export function saveDifficulty(level: DifficultyLevel): void {
+  try {
+    localStorage.setItem(DIFFICULTY_STORAGE_KEY, level);
+  } catch {
+    // Ignore storage unavailability
+  }
+}
 
 const DEPRECATED_DEFAULT_IDS = new Set([
   'gemini-2.5-flash',
@@ -256,6 +304,7 @@ export function createDefaultGameConfig(): GameConfig {
     personaId: 'legate',
     playerMaterial: 'marble',
     aiMaterial: 'obsidian',
+    difficulty: 'normal',
   };
 }
 
@@ -265,13 +314,31 @@ export function loadGameConfig(): GameConfig {
     v === 'roman' || v === 'german' || v === 'classic';
   const isMaterial = (v: unknown): v is GameConfig['playerMaterial'] =>
     v === 'marble' || v === 'obsidian' || v === 'gold' || v === 'silver' || v === 'bronze';
+
+  let savedDiffRaw: string | null = null;
+  try {
+    savedDiffRaw = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+  } catch {
+    savedDiffRaw = null;
+  }
+
   try {
     const raw = localStorage.getItem(GAME_STORAGE_KEY);
-    if (!raw) return defaults;
+    if (!raw) {
+      return {
+        ...defaults,
+        difficulty: isDifficultyLevel(savedDiffRaw) ? savedDiffRaw : defaults.difficulty,
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<GameConfig>;
     const playerColor = parsed.playerColor === 'b' ? 'b' : 'w';
     const defaultPlayerMat = playerColor === 'w' ? 'marble' : 'obsidian';
     const defaultAiMat = playerColor === 'w' ? 'obsidian' : 'marble';
+    const difficulty: DifficultyLevel = isDifficultyLevel(savedDiffRaw)
+      ? savedDiffRaw
+      : isDifficultyLevel(parsed.difficulty)
+        ? parsed.difficulty
+        : defaults.difficulty;
     return {
       playerFaction: isFaction(parsed.playerFaction) ? parsed.playerFaction : 'roman',
       aiFaction: isFaction(parsed.aiFaction) ? parsed.aiFaction : 'german',
@@ -284,14 +351,19 @@ export function loadGameConfig(): GameConfig {
           : 'legate',
       playerMaterial: isMaterial(parsed.playerMaterial) ? parsed.playerMaterial : defaultPlayerMat,
       aiMaterial: isMaterial(parsed.aiMaterial) ? parsed.aiMaterial : defaultAiMat,
+      difficulty,
     };
   } catch {
-    return defaults;
+    return {
+      ...defaults,
+      difficulty: isDifficultyLevel(savedDiffRaw) ? savedDiffRaw : defaults.difficulty,
+    };
   }
 }
 
 export function saveGameConfig(config: GameConfig): void {
   localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify(config));
+  saveDifficulty(config.difficulty);
 }
 
 export function hasUsableApiKey(settings: ApiSettings): boolean {

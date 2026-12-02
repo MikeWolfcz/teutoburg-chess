@@ -1,6 +1,6 @@
 # STATUS.md — Technický záchytný bod projektu Teutoburg Chess
 
-> **Aktualizováno:** 2026-12-01  
+> **Aktualizováno:** 2026-12-02  
 > **Repozitář:** [`MikeWolfcz/teutoburg-chess`](https://github.com/MikeWolfcz/teutoburg-chess) (`teutoburg-chess@0.1.0`, větev `main` včetně sloučené `feat/threejs-3d`)  
 > **Živá aplikace (GitHub Pages):** https://mikewolfcz.github.io/teutoburg-chess/  
 > **Stack:** Vite `8.4.0` · TypeScript `7.0.2` · `three@^0.187.0` (`WebGLRenderer` + `OrbitControls` + `RoomEnvironment` IBL) · `chess.js@^1.4.0` · `stockfish.js@^10.0.2` · Blender `5.3.0` (`bpy` + `--export-glb`) · Node `v22.22.1`
@@ -11,15 +11,15 @@
 
 Projekt **Teutoburg Chess** je plně funkční, verzovaný na GitHubu (`https://github.com/MikeWolfcz/teutoburg-chess`, větev `main` po sloučení větve `feat/threejs-3d`, commity `fcfde13` a `f67561d`) a živě publikovaný přes GitHub Actions na GitHub Pages (**`https://mikewolfcz.github.io/teutoburg-chess/`**).
 
-Dokončena je kompletní 3D migrace (Fáze 1 i Fáze 2) z předrenderovaného 2.5D plátna na plnohodnotný **Three.js WebGL 3D engine** s volnou 360° rotací kamery (`OrbitControls`), realistickým IBL osvětlením kovů (`PMREMGenerator` + `RoomEnvironment`), měkkými stíny (`PCFSoftShadowMap`), 3D souřadnicemi na rámu desky, parabolickou animací tahů a výběrem z **5 procedurálních PBR materiálů** (`marble`, `obsidian`, `gold`, `silver`, `bronze`) ukládaných do `localStorage`. Dokumentace v `README.md` (`109` ř.) je aktualizovaná pro plnohodnotnou 3D verzi (včetně odkazu na živou hru, návodu na bezplatný Gemini API klíč a sekce *English Summary*). Zůstávají zachovány všechny herní systémy: `chess.js`, Stockfish bonzák + Polní rozvědka, 3 sady figurek (`roman`, `german`, `classic` Staunton), 4 české AI persony, procedurální Web Audio engine, Quick Start průvodce, ochrana autorství a mobilní **landscape-first** i notebookové responzivní rozložení.
+Dokončena je kompletní 3D migrace (Fáze 1 i Fáze 2) z předrenderovaného 2.5D plátna na plnohodnotný **Three.js WebGL 3D engine** s volnou 360° rotací kamery (`OrbitControls`), realistickým IBL osvětlením kovů (`PMREMGenerator` + `RoomEnvironment`), měkkými stíny (`PCFSoftShadowMap`), 3D souřadnicemi na rámu desky, parabolickou animací tahů a výběrem z **5 procedurálních PBR materiálů** (`marble`, `obsidian`, `gold`, `silver`, `bronze`) ukládaných do `localStorage`. Součástí aktuální verze je také sjednocení popisku technologií v patičce a modálu *O hře & Tvůrci* na `Three.js 3D & Blender (.glb)` (včetně přepočítaného FNV-1a hashe integrity `26525141`) a **3úrovňový systém obtížnosti** (`easy` / `normal` / `hard` – **Snadná** / **Normální** / **Těžká**) ukládaný pod klíčem `teutoburg_difficulty`, který řídí jak sílu lokálního Stockfishe bez API klíče, tak taktickou hloubku Polní rozvědky a chování LLM v API režimu. Dokumentace v `README.md` (`109` ř.) je aktualizovaná pro plnohodnotnou 3D verzi (včetně odkazu na živou hru, návodu na bezplatný Gemini API klíč a sekce *English Summary*). Zůstávají zachovány všechny herní systémy: `chess.js`, Stockfish bonzák + Polní rozvědka, 3 sady figurek (`roman`, `german`, `classic` Staunton), 4 české AI persony, procedurální Web Audio engine, Quick Start průvodce, ochrana autorství a mobilní **landscape-first** i notebookové responzivní rozložení.
 
 ### Ověřený stav buildu
 - Příkaz `npm run build` (`tsc && vite build`) projde čistě s návratovým kódem `0`:
   - `✓ 24 modules transformed`
   - `dist/index.html` (`0.73 kB`)
-  - `dist/assets/index-Blmg8vkT.css` (`25.72 kB`)
-  - `dist/assets/index-BebM6V_y.js` (`808.25 kB` / `212.46 kB` gzip)
-  - Doba sestavení: `~295 ms`
+  - `dist/assets/index-DNQTbfbR.css` (`26.97 kB`)
+  - `dist/assets/index-0cw6egsY.js` (`818.80 kB` / `215.47 kB` gzip)
+  - Doba sestavení: `~373 ms`
 - `npx tsc --noEmit` projde bez chyb.
 
 ### Ověřená přítomnost 3D i 2D assetů a enginu
@@ -69,27 +69,27 @@ Celkový rozsah kódu a dokumentace činí přibližně `12 697` řádků např�
   - **Mobilní landscape-first režim (`@media (max-width: 950px), (orientation: landscape) and (max-height: 560px)`):** Dvousloupcový layout na `100dvw × 100dvh` (`63 %` bojiště vlevo + `37 %` chat vpravo) s `env(safe-area-inset-*)`, jednořádkovou horní lištou (`36–40 px`), plnošířkovým 3D plátnem sledovaným přes `ResizeObserver` / `orientationchange` / `visualViewport`, kompaktním pravým chatem, modály s `max-height: 90dvh; overflow-y: auto;` a jednořádkovou patičkou (`10 px`).
   - **Překryv při otočení na výšku (`@media (orientation: portrait) and (max-width: 768px)`):** Výzva k otočení telefonu na šířku s možností *„Pokračovat i tak“* (`sessionStorage`).
   - **Dotykové ovládání & OrbitControls:** `touch-action: none` na `<canvas>`, sjednocené `PointerEvent` s detekcí multidotykového pinch-zoomu a rozlišením kliknutí od tažení pod `6 px`.
-  - Modály: `openNewGameModal` (frakce, barva, 5 PBR materiálů, persona), `openApiSettingsModal` (poskytovatel, modely, živý náhled 3D materiálů během partie), `openWelcomeModal` (Quick Start průvodce pro bezplatný Gemini klíč) a `showPromotionOverlay`.
-- `src/utils/assetUrl.ts` (`6` ř.), `src/types/game.ts` (`63` ř.), `src/types/manifest.ts` (`93` ř.), `src/vite-env.d.ts` (`1` ř.)
-  - `resolveAssetUrl()` převádí relativní cesty přes `import.meta.env.BASE_URL`; datové typy hry, API nastavení a obou manifestů (`manifest.json` i `models_manifest.json`).
+  - Modály: `openNewGameModal` (frakce, barva, 5 PBR materiálů, persona, 3 úrovně obtížnosti), `openApiSettingsModal` (poskytovatel, modely, živý náhled 3D materiálů během partie), `openWelcomeModal` (Quick Start průvodce pro bezplatný Gemini klíč) a `showPromotionOverlay`, plus živý přepínač obtížnosti v `.chat-header` (`#difficulty-switch`).
+- `src/utils/assetUrl.ts` (`6` ř.), `src/types/game.ts` (`65` ř.), `src/types/manifest.ts` (`93` ř.), `src/vite-env.d.ts` (`1` ř.)
+  - `resolveAssetUrl()` převádí relativní cesty přes `import.meta.env.BASE_URL`; datové typy hry (včetně `DifficultyLevel`), API nastavení a obou manifestů (`manifest.json` i `models_manifest.json`).
 
 ### C. Šachové jádro & Tajný bonzák
 - `chess.js` — jediný zdroj pravdy pro stav šachovnice, legalitu tahů, šach, mat, pat, rošádu a promoci.
-- `src/engine/snitchWorker.ts` (`479` ř.) — `StockfishSnitch` obalující single-threaded Stockfish WASM ve Web Workeru (`public/stockfish/stockfish.js`); hodnotí tahy hráče do hloubky 11 a poskytuje `MultiPV` kandidátní tahy s povinným resetem na `MultiPV 1`.
-- `src/engine/fieldIntel.ts` (`218` ř.) — `buildFieldIntelligence()` (detekce nebráněných figur, aktivních braní/šachů, prevence cyklování a `[DOPORUČENÍ VELITELŮ]`).
+- `src/engine/snitchWorker.ts` — `StockfishSnitch` obalující single-threaded Stockfish WASM ve Web Workeru (`public/stockfish/stockfish.js`); hodnotí tahy hráče do hloubky 11, poskytuje `MultiPV` kandidátní tahy podle obtížnosti (`depth 8` / `depth 13`) a přes `getMoveForDifficulty()` řídí sílu lokálního enginu bez API klíče (`easy`: `Skill Level 2`, `depth 3`, `movetime 120`, náhodný výběr z top 3 `MultiPV 3`; `normal`: `Skill Level 9`, `depth 7`, `movetime 300`; `hard`: `Skill Level 20`, `depth 14`, `movetime 900`) s povinným resetem na `MultiPV 1` a `Skill Level 20`.
+- `src/engine/fieldIntel.ts` — `buildFieldIntelligence()` upravuje míru taktické podpory podle obtížnosti: `easy` bez Stockfish doporučení (jen 3 běžné legální tahy bez hodnocení), `normal` s top 3 kandidáty se slovním náznakem síly a upozorněním na přímé visící figury/šach, `hard` s přesnými `cp`/mat hodnotami, detekcí hrubky hráče, taktickými hrozbami a strategickým plánem.
 
 ### D. AI Mozek, Persony & API
-- `src/ai/personas.ts` (`221` ř.) — 4 české persony:
+- `src/ai/personas.ts` — 4 české persony + instrukce obtížnosti (`buildDifficultySystemInstruction()`, `buildDifficultyMoveInstruction()`):
   - `legate` — Římský legát (*Titus Flavius Severus*)
   - `blackadder` — *Edmund Černá Zmije* (Cynický stratég)
   - `inquisitor` — *Inkvizitor Malakor* (Ordo Hereticus)
   - `chess_player` — *Karel Dvořák* (Klubový šachista)
-- `src/ai/settings.ts` (`329` ř.) — dvoustupňové třídění modelů (`fast`/`tactician` přes `classifyModelTier()`), persistence API nastavení, herní konfigurace (včetně `playerMaterial` a `aiMaterial`) a `WELCOME_DISMISSED_KEY` v `localStorage`. Výchozí `useLocalProxy` je `false`.
-- `src/ai/llmClient.ts` (`949` ř.) & `vite.config.ts` (`700` ř.) — bezstavové volání `REŽIM: TAH`, přímé klientské `fetch` volání pro Gemini, OpenAI, Anthropic Claude a OpenRouter / Custom endpoint, `safetySettings: BLOCK_NONE`, `thinkingConfig: { thinkingBudget: 2048 }` s automatickým fallbackem při `400`, až 3 pokusy validace JSON + deterministický Stockfish fallback.
+- `src/ai/settings.ts` — dvoustupňové třídění modelů (`fast`/`tactician` přes `classifyModelTier()`), persistence API nastavení, herní konfigurace (včetně `playerMaterial`, `aiMaterial` a `difficulty` synchronizovaného pod `teutoburg_difficulty`) a `WELCOME_DISMISSED_KEY` v `localStorage`. Výchozí `useLocalProxy` je `false`.
+- `src/ai/llmClient.ts` & `vite.config.ts` (`700` ř.) — bezstavové volání `REŽIM: TAH` s teplotou podle obtížnosti (`0.85` / `0.6` / `0.35`), přímé klientské `fetch` volání pro Gemini, OpenAI, Anthropic Claude a OpenRouter / Custom endpoint, `safetySettings: BLOCK_NONE`, `thinkingConfig: { thinkingBudget: 2048 }` s automatickým fallbackem při `400`, až 3 pokusy validace JSON + Stockfish fallback podle obtížnosti.
 
 ### E. Zvuky, Ochrana autorství & GitHub nasazení
 - `src/audio/soundEngine.ts` (`396` ř.) — procedurální Web Audio syntéza (`playMove`, `playCastle`, `playCapture`, `playCheck`, `playPromote`, `playGameOver`, `playChatMessage`, ztlumení klávesou `M` v `localStorage`).
-- `src/config/credits.ts` (`128` ř.) — autorství (`Michal Stuchlík`, `majkstuchlik@gmail.com`) a 32bitová FNV-1a kontrola integrity (`EXPECTED_CREDITS_HASH = 'beb2e815'`) + `verifyDomCreditsIntegrity()`.
+- `src/config/credits.ts` (`128` ř.) — autorství (`Michal Stuchlík`, `majkstuchlik@gmail.com`), aktualizovaný popis technologií (`Three.js 3D & Blender (.glb)`) a 32bitová FNV-1a kontrola integrity (`EXPECTED_CREDITS_HASH = '26525141'`) + `verifyDomCreditsIntegrity()`.
 - **Dokumentace a GitHub Pages:** `.gitignore`, `LICENSE` (MIT), `README.md` (`109` ř.), `AGENTS.md` (symlink `GEMINI.md`), `TASK.md`, `.github/workflows/deploy.yml` (CI/CD build na Node 22 a deploy `./dist` na GitHub Pages při pushi do `main`).
 
 ---
@@ -97,7 +97,7 @@ Celkový rozsah kódu a dokumentace činí přibližně `12 697` řádků např�
 ## 3. Technická pravidla & známé citlivé body (na co nesahat bez rozmyslu)
 
 1. **Bezstavovost `REŽIM: TAH`:** Do LLM nikdy neposílat rostoucí historii uživatelských promptů se starými seznamy legálních tahů. Kontext partie nesou výhradně `recentSanMoves`, `recentTaunts` a čerstvý výstup `buildFieldIntelligence()`.
-2. **Povinný reset `MultiPV` v `src/engine/snitchWorker.ts`:** Po dokončení `getCandidateMoves()` musí `snitchWorker.ts` vždy vrátit `setoption name MultiPV value 1`. Pokud zůstane `MultiPV > 1`, výrazně se zpomalí průběžné hodnocení tahů hráče v `evaluateMove()`.
+2. **Povinný reset `MultiPV` a `Skill Level` v `src/engine/snitchWorker.ts`:** Po dokončení `getCandidateMoves()` i `getMoveForDifficulty()` musí `snitchWorker.ts` vždy vrátit `setoption name MultiPV value 1` a `setoption name Skill Level value 20`. Pokud zůstane `MultiPV > 1` nebo snížený `Skill Level`, zkreslí se nebo výrazně zpomalí průběžné hodnocení tahů hráče v `evaluateMove()`.
 3. **Kompatibilita se statickým GitHub Pages hostingem (`import.meta.env.BASE_URL`):**
    - V `vite.config.ts` ponechat `base: './'`.
    - Veškeré cesty k `.glb` modelům (`models_manifest.json`), 2D PNG ikonám i workerům řešit přes `resolveAssetUrl()` nad `import.meta.env.BASE_URL` kvůli nasazení v podadresáři `/teutoburg-chess/`.
@@ -118,5 +118,5 @@ Celkový rozsah kódu a dokumentace činí přibližně `12 697` řádků např�
 
 - **Auto-save partie & PGN export:** Automatické ukládání rozehrané partie (FEN, historie tahů, chat log a konfigurace) do `localStorage` pro přežití refreshu stránky + tlačítko pro stažení/zkopírování partie ve formátu PGN.
 - **Volitelný ukazatel výhody (Eval Bar):** Přepínatelný sloupcový indikátor hodnocení pozice napojený na Stockfish bonzáka (přepínatelný v horní liště se zachováním momentu překvapení při vypnutí).
-- **Poslušnost AI vůči Polní rozvědce / editor vlastní persony:** Přepínač taktické disciplíny AI (např. *Taktik* vs. *Vyvážený* vs. *Volná ruka bez nápovědy*) a možnost nadefinovat si vlastní personu přímo v UI.
+- **Editor vlastní persony:** Možnost nadefinovat si vlastní personu (jméno, tón, systémové instrukce a hlášky) přímo v UI.
 - **Další 3D vizuální efekty:** Částicový efekt při braní figur, efekt plamenů/blesků při šachu a matu nebo šachové hodiny a možnost kapitulace / TTS předčítání hlášek.

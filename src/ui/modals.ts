@@ -3,6 +3,7 @@ import { fetchProviderModels, testApiConnection } from '../ai/llmClient';
 import { renderCreditsCardHtml } from '../config/credits';
 import { PIECE_MATERIAL_LIST } from '../render/pieceMaterials';
 import {
+  DIFFICULTY_META,
   PROVIDER_META,
   getActiveModel,
   getTierLabel,
@@ -12,6 +13,7 @@ import {
 import type {
   ApiProvider,
   ApiSettings,
+  DifficultyLevel,
   FetchedModelOption,
   GameConfig,
   ModelTier,
@@ -76,6 +78,18 @@ export function openNewGameModal(params: {
     })
     .join('');
 
+  const difficultyCards = (['easy', 'normal', 'hard'] as DifficultyLevel[])
+    .map((did) => {
+      const meta = DIFFICULTY_META[did];
+      return `
+        <button type="button" class="choice-card diff-card ${draft.difficulty === did ? 'active' : ''}" data-difficulty="${did}">
+          <strong>${escapeHtml(meta.label)}</strong>
+          <span>${escapeHtml(meta.description)}</span>
+        </button>
+      `;
+    })
+    .join('');
+
   backdrop.innerHTML = `
     <div class="modal-card modal-new-game" role="dialog" aria-modal="true" aria-labelledby="ng-title">
       <div class="modal-header">
@@ -135,6 +149,13 @@ export function openNewGameModal(params: {
           <label>Persona soupeře (AI)</label>
           <div class="persona-grid">
             ${personaCards}
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Obtížnost soupeře</label>
+          <div class="difficulty-grid">
+            ${difficultyCards}
           </div>
         </div>
 
@@ -218,6 +239,15 @@ export function openNewGameModal(params: {
       const pid = btn.dataset.persona as PersonaId;
       draft.personaId = pid;
       backdrop.querySelectorAll('[data-persona]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  backdrop.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const did = btn.dataset.difficulty as DifficultyLevel;
+      draft.difficulty = did;
+      backdrop.querySelectorAll('[data-difficulty]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
     });
   });

@@ -3,6 +3,8 @@ import type { Faction, PieceMaterialId, PieceType } from './manifest';
 
 export type PlayerColor = 'w' | 'b';
 
+export type DifficultyLevel = 'easy' | 'normal' | 'hard';
+
 export type ApiProvider = 'gemini' | 'openai' | 'anthropic' | 'openrouter';
 
 export type ModelTier = 'fast' | 'tactician';
@@ -36,6 +38,7 @@ export interface GameConfig {
   personaId: PersonaId;
   playerMaterial: PieceMaterialId;
   aiMaterial: PieceMaterialId;
+  difficulty: DifficultyLevel;
 }
 
 export interface ChatMessage {

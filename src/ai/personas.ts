@@ -1,3 +1,5 @@
+import type { DifficultyLevel } from '../types/game';
+
 export type PersonaId = 'legate' | 'blackadder' | 'inquisitor' | 'chess_player';
 
 export type SnitchVerdict =
@@ -20,7 +22,7 @@ export interface PersonaConfig {
  * Řídí češtinu, JSON formát, práci s tajným bonzákem i anti-repetici.
  */
 export const BASE_SYSTEM_RULES = `
-Jsi šachový soupeř v 2.5D hře Teutoburg Chess (střet Římanů a Germánů). Hraješ proti lidskému hráči a během partie ho drze, vtipně a nemilosrdně komentuješ.
+Jsi šachový soupeř ve 3D hře Teutoburg Chess (střet Římanů a Germánů). Hraješ proti lidskému hráči a během partie ho drze, vtipně a nemilosrdně komentuješ.
 
 ### PRAVIDLA JAZYKA A STYLU
 1. Piš VÝHRADNĚ přirozenou, jadrnou a gramaticky čistou češtinou. Žádné anglicismy, žádné kostrbaté překlady, žádné cizí znaky ani abecedy.
@@ -149,9 +151,45 @@ DŮLEŽITÉ: Pro tuto personu neplatí urážlivý ani výsměšný tón z obecn
   },
 };
 
-export function buildSystemPrompt(personaId: PersonaId): string {
+export function buildDifficultySystemInstruction(difficulty: DifficultyLevel): string {
+  switch (difficulty) {
+    case 'easy':
+      return `
+### ÚROVEŇ OBTÍŽNOSTI: SNADNÁ
+Hraješ uvolněně a lehkomyslně – podceňuješ soupeře, nesnažíš se o dokonalou taktiku a občas přehlédneš hrozbu nebo zahraješ nedokonalý tah. Hlavní důraz kladeš na svou roli, charakter a peprné hlášky.
+`.trim();
+    case 'hard':
+      return `
+### ÚROVEŇ OBTÍŽNOSTI: TĚŽKÁ
+Jednáš jako nemilosrdný taktický génius. VŽDY zvol objektivně nejsilnější tah (#1 kandidát z analýzy nebo vynucený mat) a nekompromisně trestej každou chybu hráče, přičemž si naplno zachováš styl a jadrnost své persony.
+`.trim();
+    case 'normal':
+    default:
+      return `
+### ÚROVEŇ OBTÍŽNOSTI: NORMÁLNÍ
+Hraješ vyrovnanou, uvěřitelnou klubovou partii – vybíráš rozumně mezi doporučenými tahy (#1 až #3), hlídáš si zjevně visící figury a šachy, ale nemusíš hrát strojově bezchybně.
+`.trim();
+  }
+}
+
+export function buildDifficultyMoveInstruction(difficulty: DifficultyLevel): string {
+  switch (difficulty) {
+    case 'easy':
+      return 'OBTÍŽNOST (Snadná): Hraj uvolněně, podceňuj soupeře, nesnaž se o dokonalou taktiku a občas přehlédni hrozbu – hlavní důraz dej na roli a hlášku.';
+    case 'hard':
+      return 'OBTÍŽNOST (Těžká): Jednej jako nemilosrdný taktický génius – vždy zvol objektivně nejsilnější tah (#1 kandidát nebo vynucený mat) a nekompromisně trestej každou chybu hráče.';
+    case 'normal':
+    default:
+      return 'OBTÍŽNOST (Normální): Hraj vyrovnanou, uvěřitelnou partii – vybírej rozumně mezi doporučenými tahy (#1 až #3), ale nemusíš hrát strojově bezchybně.';
+  }
+}
+
+export function buildSystemPrompt(personaId: PersonaId, difficulty?: DifficultyLevel): string {
   const persona = PERSONAS[personaId];
-  return `${BASE_SYSTEM_RULES}\n\n${persona.systemPersona}`;
+  if (!difficulty) {
+    return `${BASE_SYSTEM_RULES}\n\n${persona.systemPersona}`;
+  }
+  return `${BASE_SYSTEM_RULES}\n\n${persona.systemPersona}\n\n${buildDifficultySystemInstruction(difficulty)}`;
 }
 
 export interface MovePromptPayload {
@@ -159,6 +197,7 @@ export interface MovePromptPayload {
   aiColor: 'bílá' | 'černá';
   aiFaction: 'Římani' | 'Germáni' | 'Klasické';
   playerFaction: 'Římani' | 'Germáni' | 'Klasické';
+  difficulty: DifficultyLevel;
   recentSanMoves: string[];
   legalUciMoves: string[];
   fieldIntel?: string;
@@ -191,7 +230,22 @@ export function buildMoveUserPrompt(data: MovePromptPayload): string {
     lines.push(`HRÁČ TI PRÁVĚ NAPSAL DO CHATU (reaguj na to v rámci hlášky): "${data.playerChatMessage.trim()}"`);
   }
 
-  lines.push(`Vyber nejlepší taktický tah ze seznamu LEGÁLNÍ TAHY a vrať pouze validní JSON {"move": "...", "taunt": "..."}.`);
+  lines.push(buildDifficultyMoveInstruction(data.difficulty));
+
+  if (data.difficulty === 'easy') {
+    lines.push(
+      `Vyber uvolněný tah ze seznamu LEGÁLNÍ TAHY v duchu své role a vrať pouze validní JSON {"move": "...", "taunt": "..."}.`,
+    );
+  } else if (data.difficulty === 'hard') {
+    lines.push(
+      `VŽDY vyber objektivně nejsilnější tah (#1 kandidát nebo vynucený mat) ze seznamu LEGÁLNÍ TAHY a vrať pouze validní JSON {"move": "...", "taunt": "..."}.`,
+    );
+  } else {
+    lines.push(
+      `Vyber rozumný tah ze seznamu LEGÁLNÍ TAHY (z kandidátů #1 až #3) a vrať pouze validní JSON {"move": "...", "taunt": "..."}.`,
+    );
+  }
+
   return lines.join('\n');
 }
 

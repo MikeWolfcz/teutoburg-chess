@@ -5,8 +5,13 @@ import {
   buildSystemPrompt,
   type PersonaId,
 } from './personas';
-import { classifyModelTier, getActiveModel, hasUsableApiKey } from './settings';
-import type { ApiProvider, ApiSettings, FetchedModelOption } from '../types/game';
+import {
+  classifyModelTier,
+  getActiveModel,
+  getDifficultyLabel,
+  hasUsableApiKey,
+} from './settings';
+import type { ApiProvider, ApiSettings, DifficultyLevel, FetchedModelOption } from '../types/game';
 import type { Faction } from '../types/manifest';
 
 const FOREIGN_SCRIPT_REGEX =
@@ -548,6 +553,7 @@ async function callLlmEndpoint(
 export interface RequestAiMoveParams {
   settings: ApiSettings;
   personaId: PersonaId;
+  difficulty: DifficultyLevel;
   fen: string;
   aiColor: 'w' | 'b';
   aiFaction: Faction;
@@ -572,6 +578,7 @@ export async function requestAiMove(params: RequestAiMoveParams): Promise<AiMove
   const {
     settings,
     personaId,
+    difficulty,
     fen,
     aiColor,
     aiFaction,
@@ -591,16 +598,17 @@ export async function requestAiMove(params: RequestAiMoveParams): Promise<AiMove
       move,
       taunt: pickFallbackTaunt(personaId, recentTaunts),
       isFallback: true,
-      fallbackReason: 'Není nastaven API klíč – tah odehrán přes lokální Stockfish.',
+      fallbackReason: `Není nastaven API klíč – tah odehrán přes lokální Stockfish (${getDifficultyLabel(difficulty)}).`,
     };
   }
 
-  const systemPrompt = buildSystemPrompt(personaId);
+  const systemPrompt = buildSystemPrompt(personaId, difficulty);
   const baseUserPrompt = buildMoveUserPrompt({
     fen,
     aiColor: aiColor === 'w' ? 'bílá' : 'černá',
     aiFaction: factionLabel(aiFaction),
     playerFaction: factionLabel(playerFaction),
+    difficulty,
     recentSanMoves: recentSanMoves.slice(-6),
     legalUciMoves,
     fieldIntel,
@@ -609,12 +617,13 @@ export async function requestAiMove(params: RequestAiMoveParams): Promise<AiMove
     playerChatMessage,
   });
 
+  const temperature = difficulty === 'easy' ? 0.85 : difficulty === 'hard' ? 0.35 : 0.6;
   let currentPrompt = baseUserPrompt;
   let lastError = 'Neznámá chyba LLM.';
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const rawText = await callLlmEndpoint(settings, systemPrompt, currentPrompt, 0.6, 2048);
+      const rawText = await callLlmEndpoint(settings, systemPrompt, currentPrompt, temperature, 2048);
       const parsed = parseMoveJsonResponse(rawText, legalUciMoves);
       if (parsed.ok) {
         return {

@@ -3,10 +3,13 @@ import { Chess, type Move, type Square } from 'chess.js';
 import { PERSONAS } from './ai/personas';
 import { requestAiChat, requestAiMove } from './ai/llmClient';
 import {
+  DIFFICULTY_META,
   PROVIDER_META,
   getActiveModel,
+  getDifficultyLabel,
   getTierLabel,
   hasAnySavedApiKey,
+  hasUsableApiKey,
   isWelcomeDismissed,
   loadApiSettings,
   loadGameConfig,
@@ -21,7 +24,7 @@ import {
   verifyDomCreditsIntegrity,
 } from './config/credits';
 import { buildFieldIntelligence } from './engine/fieldIntel';
-import { StockfishSnitch } from './engine/snitchWorker';
+import { type CandidateMove, StockfishSnitch } from './engine/snitchWorker';
 import { ThreeBoardRenderer, type ActiveMoveAnimation } from './render/threeBoardRenderer';
 import {
   openApiSettingsModal,
@@ -29,7 +32,14 @@ import {
   openWelcomeModal,
   showPromotionOverlay,
 } from './ui/modals';
-import type { ApiSettings, ChatMessage, GameConfig, ModelTier } from './types/game';
+import type {
+  ApiSettings,
+  ChatMessage,
+  DifficultyLevel,
+  GameConfig,
+  ModelTier,
+  SnitchAnalysis,
+} from './types/game';
 import type { Faction, PieceColor, PieceType } from './types/manifest';
 
 const PORTRAIT_DISMISSED_SESSION_KEY = 'teutoburg_portrait_dismissed';
@@ -284,11 +294,21 @@ class TeutoburgGame {
 
         <aside class="chat-pane">
           <header class="chat-header">
-            <div class="persona-meta">
-              <h3 id="persona-title">Římský legát</h3>
-              <p id="persona-sub">Titus Flavius Severus</p>
+            <div class="chat-header-top">
+              <div class="persona-meta">
+                <h3 id="persona-title">Římský legát</h3>
+                <p id="persona-sub">Titus Flavius Severus</p>
+              </div>
+              <span class="model-badge" id="model-badge" title="Aktivní poskytovatel a model"></span>
             </div>
-            <span class="model-badge" id="model-badge" title="Aktivní poskytovatel a model"></span>
+            <div class="difficulty-bar" id="difficulty-switch" role="group" aria-label="Obtížnost soupeře">
+              <span class="difficulty-bar-label">Obtížnost</span>
+              <div class="difficulty-pills">
+                <button type="button" class="diff-pill" data-difficulty="easy">Snadná</button>
+                <button type="button" class="diff-pill" data-difficulty="normal">Normální</button>
+                <button type="button" class="diff-pill" data-difficulty="hard">Těžká</button>
+              </div>
+            </div>
           </header>
 
           <div class="chat-messages" id="chat-messages"></div>
@@ -535,6 +555,22 @@ class TeutoburgGame {
       });
     });
 
+    this.root.querySelectorAll<HTMLButtonElement>('#difficulty-switch [data-difficulty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const level = btn.dataset.difficulty as DifficultyLevel;
+        if (this.config.difficulty === level) return;
+        this.config = { ...this.config, difficulty: level };
+        saveGameConfig(this.config);
+        this.refreshHeaderAndSidebars();
+        this.appendMessage({
+          id: crypto.randomUUID(),
+          sender: 'system',
+          text: `Obtížnost změněna na: ${getDifficultyLabel(level)}.`,
+          timestamp: Date.now(),
+        });
+      });
+    });
+
     this.debugCheck.addEventListener('change', () => {
       this.showSnitchDebug = this.debugCheck.checked;
       this.renderChatMessages();
@@ -663,7 +699,7 @@ class TeutoburgGame {
         cfg.playerColor === 'w' ? 'bílá' : 'černá'
       }) vs. ${persona.title} (${factionTitle(cfg.aiFaction)}, ${
         cfg.playerColor === 'w' ? 'černá' : 'bílá'
-      }).`,
+      }) · Obtížnost: ${getDifficultyLabel(cfg.difficulty)}.`,
       timestamp: Date.now(),
     });
 
@@ -891,13 +927,14 @@ class TeutoburgGame {
     });
 
     if (gen !== this.turnGeneration) return;
-    await this.runAiTurn(gen, snitchRes.report, typedMsg || undefined);
+    await this.runAiTurn(gen, snitchRes.report, typedMsg || undefined, snitchRes);
   }
 
   private async runAiTurn(
     gen: number,
     snitchReport: string,
     playerChatMessage?: string,
+    snitchAnalysis?: SnitchAnalysis,
   ): Promise<void> {
     if (this.chess.isGameOver()) {
       this.setThinking(false);
@@ -910,31 +947,46 @@ class TeutoburgGame {
     const legalUciMoves = legalMovesVerbose.map(moveToUci);
     const recentSanMoves = this.chess.history().slice(-6);
     const aiColor = this.config.playerColor === 'w' ? 'b' : 'w';
+    const difficulty = this.config.difficulty;
+    const apiEnabled = hasUsableApiKey(this.apiSettings);
 
-    const candidateMoves = await this.snitch.getCandidateMoves(fen, legalUciMoves, 4, 240);
-    if (gen !== this.turnGeneration) return;
+    let fieldIntel: string | undefined;
+    if (apiEnabled) {
+      let candidateMoves: CandidateMove[] = [];
+      if (difficulty === 'normal') {
+        candidateMoves = await this.snitch.getCandidateMoves(fen, legalUciMoves, 3, 8, 380);
+        if (gen !== this.turnGeneration) return;
+      } else if (difficulty === 'hard') {
+        candidateMoves = await this.snitch.getCandidateMoves(fen, legalUciMoves, 3, 13, 950);
+        if (gen !== this.turnGeneration) return;
+      }
 
-    const intel = buildFieldIntelligence({
-      chess: this.chess,
-      aiColor,
-      legalMovesVerbose,
-      candidateMoves,
-    });
+      const intel = buildFieldIntelligence({
+        chess: this.chess,
+        aiColor,
+        legalMovesVerbose,
+        candidateMoves,
+        difficulty,
+        snitchAnalysis,
+      });
+      fieldIntel = intel.promptBlock;
+    }
 
     const result = await requestAiMove({
       settings: this.apiSettings,
       personaId: this.config.personaId,
+      difficulty,
       fen,
       aiColor,
       aiFaction: this.config.aiFaction,
       playerFaction: this.config.playerFaction,
       recentSanMoves,
       legalUciMoves,
-      fieldIntel: intel.promptBlock,
+      fieldIntel,
       snitchReport,
       recentTaunts: this.recentTaunts,
       playerChatMessage,
-      getFallbackMove: () => this.snitch.getFallbackMove(fen, legalUciMoves),
+      getFallbackMove: () => this.snitch.getFallbackMove(fen, legalUciMoves, difficulty),
     });
 
     if (gen !== this.turnGeneration) return;
@@ -1180,6 +1232,16 @@ class TeutoburgGame {
           ? `Rychlý režim: ${profile.fastModel}`
           : `Taktik režim: ${profile.tacticianModel}`;
     });
+
+    this.root
+      .querySelectorAll<HTMLButtonElement>('#difficulty-switch [data-difficulty]')
+      .forEach((btn) => {
+        const level = btn.dataset.difficulty as DifficultyLevel;
+        const isActive = level === this.config.difficulty;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+        btn.title = DIFFICULTY_META[level].description;
+      });
 
     const aiColor: 'w' | 'b' = this.config.playerColor === 'w' ? 'b' : 'w';
     this.aiSideLabel.innerHTML = `<strong>${escapeHtml(persona.title)}</strong> (${factionTitle(this.config.aiFaction)} · ${aiColor === 'w' ? 'bílá' : 'černá'})`;

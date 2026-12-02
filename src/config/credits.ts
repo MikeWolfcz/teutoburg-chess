@@ -17,7 +17,7 @@ export const CREDITS: CreditsInfo = Object.freeze({
   year: '2026',
   helpers: Object.freeze([
     'Google Gemini & Antigravity CLI (agy)',
-    'Blender (headless 2.5D rendery)',
+    'Three.js 3D & Blender (.glb)',
     'chess.js & Stockfish WASM',
   ]),
 });
@@ -44,7 +44,7 @@ export function buildCanonicalCreditsString(info: CreditsInfo): string {
 }
 
 // Otisk kanonického řetězce autorství a pomocníků (FNV-1a 32-bit)
-const EXPECTED_CREDITS_HASH = 'beb2e815';
+const EXPECTED_CREDITS_HASH = '26525141';
 
 export function verifyCreditsIntegrity(
   info: CreditsInfo = CREDITS,

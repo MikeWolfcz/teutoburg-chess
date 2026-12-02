@@ -1,7 +1,7 @@
 import { Chess, type Square } from 'chess.js';
 import type { SnitchVerdict } from '../ai/personas';
 import { resolveAssetUrl } from '../utils/assetUrl';
-import type { PlayerColor, SnitchAnalysis } from '../types/game';
+import type { DifficultyLevel, PlayerColor, SnitchAnalysis } from '../types/game';
 
 export interface EvalResult {
   scoreCpWhite: number;
@@ -15,7 +15,9 @@ export interface CandidateMove {
   uci: string;
   scoreText: string;
   scoreCpPov: number;
+  matePov: number | null;
   pvIndex: number;
+  pvMoves?: string[];
 }
 
 const PIECE_NAMES_CZ: Record<string, string> = {
@@ -263,22 +265,159 @@ export class StockfishSnitch {
     void this.evaluate(fen, 10, 260);
   }
 
-  public async getFallbackMove(fen: string, legalUciMoves: string[]): Promise<string> {
+  public async getMoveForDifficulty(
+    fen: string,
+    legalUciMoves: string[],
+    difficulty: DifficultyLevel,
+  ): Promise<string> {
+    if (legalUciMoves.length === 0) {
+      throw new Error('Žádné legální tahy pro engine.');
+    }
+    if (legalUciMoves.length === 1) {
+      return legalUciMoves[0];
+    }
+    if (this.readyPromise) {
+      await this.readyPromise;
+    }
+
+    const legalSet = new Set(legalUciMoves);
+    const params =
+      difficulty === 'easy'
+        ? {
+            skillLevel: 2,
+            depth: 3,
+            movetime: 120,
+            hardTimeoutMs: 240,
+            multiPv: Math.min(3, legalUciMoves.length),
+          }
+        : difficulty === 'hard'
+          ? {
+              skillLevel: 20,
+              depth: 14,
+              movetime: 900,
+              hardTimeoutMs: 1050,
+              multiPv: 1,
+            }
+          : {
+              skillLevel: 9,
+              depth: 7,
+              movetime: 300,
+              hardTimeoutMs: 430,
+              multiPv: 1,
+            };
+
+    return await this.enqueue(async () => {
+      const w = this.worker;
+      if (!w) {
+        return legalUciMoves[Math.floor(Math.random() * legalUciMoves.length)];
+      }
+
+      return await new Promise<string>((resolve) => {
+        const pvMap = new Map<number, { depth: number; uci: string }>();
+        let singleBestMove: string | null = null;
+        let singleBestDepth = -1;
+        let finished = false;
+
+        const finish = (uciBestMove: string | null) => {
+          if (finished) return;
+          finished = true;
+          this.currentLineHandler = null;
+          window.clearTimeout(hardTimer);
+          try {
+            w.postMessage('setoption name MultiPV value 1');
+            w.postMessage('setoption name Skill Level value 20');
+          } catch {
+            // ignore
+          }
+
+          if (params.multiPv > 1) {
+            const seen = new Set<string>();
+            const topMoves: string[] = [];
+            const sortedSlots = [...pvMap.entries()].sort((a, b) => a[0] - b[0]);
+            for (const [, entry] of sortedSlots) {
+              if (!legalSet.has(entry.uci) || seen.has(entry.uci)) continue;
+              seen.add(entry.uci);
+              topMoves.push(entry.uci);
+              if (topMoves.length >= 3) break;
+            }
+            if (topMoves.length > 0) {
+              resolve(topMoves[Math.floor(Math.random() * topMoves.length)]);
+              return;
+            }
+          }
+
+          const candidate = uciBestMove ?? singleBestMove;
+          if (candidate && legalSet.has(candidate)) {
+            resolve(candidate);
+            return;
+          }
+          resolve(legalUciMoves[Math.floor(Math.random() * legalUciMoves.length)]);
+        };
+
+        this.currentLineHandler = (line: string) => {
+          if (line.startsWith('info ')) {
+            const pvMatch = /\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?)/.exec(line);
+            if (!pvMatch) return;
+            const uci = pvMatch[1];
+            if (!legalSet.has(uci)) return;
+
+            const depthMatch = /\bdepth\s+(\d+)/.exec(line);
+            const curDepth = depthMatch ? parseInt(depthMatch[1], 10) : 0;
+
+            if (params.multiPv > 1) {
+              const multiMatch = /\bmultipv\s+(\d+)/.exec(line);
+              const pvIndex = multiMatch ? parseInt(multiMatch[1], 10) : 1;
+              const prev = pvMap.get(pvIndex);
+              if (!prev || curDepth >= prev.depth) {
+                pvMap.set(pvIndex, { depth: curDepth, uci });
+              }
+            } else if (curDepth >= singleBestDepth) {
+              singleBestDepth = curDepth;
+              singleBestMove = uci;
+            }
+            return;
+          }
+
+          if (line.startsWith('bestmove ')) {
+            const m = /^bestmove\s+([a-h][1-8][a-h][1-8][qrbn]?)/.exec(line);
+            finish(m ? m[1] : null);
+          }
+        };
+
+        const hardTimer = window.setTimeout(() => {
+          try {
+            w.postMessage('stop');
+          } catch {
+            // ignore
+          }
+          window.setTimeout(() => finish(null), 35);
+        }, params.hardTimeoutMs);
+
+        w.postMessage(`setoption name Skill Level value ${params.skillLevel}`);
+        w.postMessage(`setoption name MultiPV value ${params.multiPv}`);
+        w.postMessage(`position fen ${fen}`);
+        w.postMessage(`go depth ${params.depth} movetime ${params.movetime}`);
+      });
+    });
+  }
+
+  public async getFallbackMove(
+    fen: string,
+    legalUciMoves: string[],
+    difficulty: DifficultyLevel = 'normal',
+  ): Promise<string> {
     if (legalUciMoves.length === 0) {
       throw new Error('Žádné legální tahy pro fallback.');
     }
-    const evalRes = await this.evaluate(fen, 8, 260);
-    if (evalRes.bestMove && legalUciMoves.includes(evalRes.bestMove)) {
-      return evalRes.bestMove;
-    }
-    return legalUciMoves[Math.floor(Math.random() * legalUciMoves.length)];
+    return this.getMoveForDifficulty(fen, legalUciMoves, difficulty);
   }
 
   public async getCandidateMoves(
     fen: string,
     legalUciMoves: string[],
-    count = 4,
-    timeoutMs = 240,
+    count = 3,
+    depth = 10,
+    timeoutMs = 280,
   ): Promise<CandidateMove[]> {
     if (legalUciMoves.length === 0) return [];
     if (this.readyPromise) {
@@ -295,7 +434,14 @@ export class StockfishSnitch {
       return await new Promise<CandidateMove[]>((resolve) => {
         const pvMap = new Map<
           number,
-          { depth: number; uci: string; scoreCpPov: number; scoreText: string }
+          {
+            depth: number;
+            uci: string;
+            scoreCpPov: number;
+            matePov: number | null;
+            scoreText: string;
+            pvMoves: string[];
+          }
         >();
         let finished = false;
 
@@ -320,7 +466,9 @@ export class StockfishSnitch {
               uci: entry.uci,
               scoreText: entry.scoreText,
               scoreCpPov: entry.scoreCpPov,
+              matePov: entry.matePov,
               pvIndex,
+              pvMoves: entry.pvMoves,
             });
           }
           resolve(out.slice(0, count));
@@ -328,10 +476,13 @@ export class StockfishSnitch {
 
         this.currentLineHandler = (line: string) => {
           if (line.startsWith('info ')) {
-            const pvMatch = /\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?)/.exec(line);
+            const pvMatch = /\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?(?:\s+[a-h][1-8][a-h][1-8][qrbn]?)*)/.exec(
+              line,
+            );
             if (!pvMatch) return;
-            const uci = pvMatch[1];
-            if (!legalSet.has(uci)) return;
+            const pvMoves = pvMatch[1].trim().split(/\s+/).slice(0, 4);
+            const uci = pvMoves[0];
+            if (!uci || !legalSet.has(uci)) return;
 
             const depthMatch = /\bdepth\s+(\d+)/.exec(line);
             const curDepth = depthMatch ? parseInt(depthMatch[1], 10) : 0;
@@ -342,10 +493,12 @@ export class StockfishSnitch {
             const cpMatch = /\bscore\s+cp\s+(-?\d+)/.exec(line);
 
             let scoreCpPov = 0;
+            let matePov: number | null = null;
             let scoreText = '0.00';
             if (mateMatch) {
               const m = parseInt(mateMatch[1], 10);
-              scoreCpPov = m > 0 ? 10000 - m * 10 : -10000 - m * 10;
+              matePov = m;
+              scoreCpPov = m > 0 ? 10000 - Math.abs(m) * 10 : -10000 + Math.abs(m) * 10;
               scoreText = m > 0 ? `#${m}` : `-#${Math.abs(m)}`;
             } else if (cpMatch) {
               scoreCpPov = parseInt(cpMatch[1], 10);
@@ -355,7 +508,7 @@ export class StockfishSnitch {
 
             const prev = pvMap.get(pvIndex);
             if (!prev || curDepth >= prev.depth) {
-              pvMap.set(pvIndex, { depth: curDepth, uci, scoreCpPov, scoreText });
+              pvMap.set(pvIndex, { depth: curDepth, uci, scoreCpPov, matePov, scoreText, pvMoves });
             }
             return;
           }
@@ -374,9 +527,10 @@ export class StockfishSnitch {
           window.setTimeout(finish, 30);
         }, timeoutMs);
 
+        w.postMessage('setoption name Skill Level value 20');
         w.postMessage(`setoption name MultiPV value ${multiPv}`);
         w.postMessage(`position fen ${fen}`);
-        w.postMessage(`go depth 10 movetime ${Math.max(110, timeoutMs - 30)}`);
+        w.postMessage(`go depth ${depth} movetime ${Math.max(120, timeoutMs - 40)}`);
       });
     });
   }
